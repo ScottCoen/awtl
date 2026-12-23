@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: league
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: league}
+  template:
+    metadata:
+      labels: {app: league}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: league
+          image: image-registry.openshift-image-registry.svc:5000/white-tee-league-dev/league:dev
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef: {name: db}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8080}
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: 8080}
+            initialDelaySeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: league
+spec:
+  selector: {app: league}
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: league
+spec:
+  to: {kind: Service, name: league}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

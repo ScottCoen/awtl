@@ -1,0 +1,7 @@
+namespace: white-tee-league-dev
+resources:
+  - build.yaml
+  - postgres-data.yaml
+  - postgres.json
+  - postgres-service.yaml
+  - app.yaml
