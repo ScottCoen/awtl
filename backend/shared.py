@@ -97,8 +97,8 @@ def account(action:str, body:Credentials, request:Request, response:Response):
             if not uid:
                 raise HTTPException(409,'Username already taken.')
         elif action=='recover':
-            uid=c.scalar(text("""UPDATE scorers SET recovery=NULL,password_hash=:pw
-                WHERE enabled AND username=:name AND recovery=:code RETURNING id"""),
+            uid=c.scalar(text("""UPDATE scorers SET recovery=NULL,email_code=NULL,password_hash=:pw
+                WHERE enabled AND username=:name AND (recovery=:code OR (email_code=:code AND email_sent>now()-interval '15 minutes')) RETURNING id"""),
                 dict(name=name,pw=hasher.hash(body.password),code=digest(body.code.strip())))
             if not uid:
                 raise HTTPException(400,'Check the username and unused recovery code.')
@@ -280,7 +280,7 @@ def security(body:Security,request:Request,response:Response):
             c.execute(text('DELETE FROM scorer_sessions WHERE scorer=:id AND digest<>:d'),
                       dict(id=u.id,d=digest(request.cookies[cookie])))
         code=secrets.token_urlsafe(24)
-        c.execute(text('UPDATE scorers SET recovery=:code WHERE id=:id'),dict(code=digest(code),id=u.id))
+        c.execute(text('UPDATE scorers SET recovery=:code,email_code=NULL WHERE id=:id'),dict(code=digest(code),id=u.id))
         return dict(recovery=code)
 
 @router.get('/week/{w}')
@@ -380,7 +380,7 @@ def groups(w,m,pool):
     f=fixture(w,m)
     out={p['name'] for p in pool}
     def active(team):
-        return sorted([dict(p,off=False) for p in ctx().schedule[w-1]["rosters"][team] if p['name'] not in out],key=lambda p:p['full'])
+        return sorted([dict(p,off=False) for p in ctx().schedule[w-1]["rosters"][team] if p['name'] not in out],key=lambda p:p['pairOrder'])
     return [dict(left=a,right=b,time=f['first' if i<2 else 'second'])
             for i,(a,b) in enumerate(zip(active(m),active(f['b'])))]
 
@@ -451,7 +451,7 @@ def change_role(uid:int,body:RoleEdit,request:Request):
                 raise HTTPException(409,'That golfer is already linked.')
             if body.enabled and r.enabled and body.role in (CAP,VICE) and r.role==body.role and ctx().teams.get(r.linked)==ctx().teams[body.golfer]:
                 raise HTTPException(409,'This team already has a '+body.role+'. Change the current assignment first.')
-        c.execute(text('UPDATE scorers SET linked=:golfer,role=:role,enabled=:enabled WHERE id=:uid'),dict(uid=uid,**body.model_dump()))
+        c.execute(text('UPDATE scorers SET mail_opt=CASE WHEN linked IS DISTINCT FROM :golfer THEN false ELSE mail_opt END,email_code=NULL,linked=:golfer,role=:role,enabled=:enabled WHERE id=:uid'),dict(uid=uid,**body.model_dump()))
         if not body.enabled:
             c.execute(text('DELETE FROM scorer_sessions WHERE scorer=:id'),dict(id=uid))
         log(c,u,'Account updated',target.username,dict(before=public_user(target),after=body.model_dump()))
@@ -557,5 +557,7 @@ def league(request:Request,response:Response):
     with transaction(request) as c:
         d=ctx().data
         d['notices']=c.execute(text('SELECT title,message,urgent,created FROM notices WHERE visible ORDER BY urgent DESC,id DESC LIMIT 20')).mappings().all()
+        for i,w in enumerate(d['weeks'],1):
+            w['off']=[p['name'] for p in weekly_pool(c,i)]
         return d
 

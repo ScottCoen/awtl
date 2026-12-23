@@ -1,7 +1,7 @@
 import React,{useState,useEffect} from 'react'
 import {send} from './Shared'
 import {names} from './league'
-export type Me={username:string,golfer:string|null,team:number|null,role:string}
+export type Me={mail:boolean,username:string,golfer:string|null,team:number|null,role:string}
 export const returnLink='?next='+encodeURIComponent(location.pathname+location.search)
 const target=new URLSearchParams(location.search).get('next')||'/'
 const next=/^\/[a-z]+(\/[a-z]+)*(\?[a-z0-9=&]+)?$/i.test(target)?target:'/'
@@ -43,6 +43,7 @@ export function Account({page,me}:{page:string,me?:Me|null}){
    <p>Your username appears in the scoring activity log.</p>
    <h3>{me.role} · {me.golfer?me.golfer+' · Team '+me.team:'No golfer linked'}</h3>
    {!me.golfer&&<p>Ask an administrator to link your username to a golfer.</p>}
+   {me.golfer&&<button disabled={busy} onClick={()=>run(async()=>{await send('/api/preferences',{enabled:!me.mail});location.reload()})}>{me.mail?'Turn off league emails':'Opt in to league emails'}</button>}
    {me.role!=='Member'&&<a className="row" href="/admin">{me.role==='Admin'?'Administration':'Manage team'} →</a>}
    <a className="row" href="/results">Weekly results →</a><a className="row" href="/substitutes">Substitute board →</a>
    <details><summary>Password and recovery</summary>
@@ -71,6 +72,7 @@ export function Account({page,me}:{page:string,me?:Me|null}){
  {register&&<p>Use a unique username for the scoring log. An administrator will link your account to a golfer.</p>}
  <label>Username<input required autoComplete="username" name="username" minLength={3} maxLength={32} pattern="[A-Za-z0-9_.\-]{3,32}"/></label>
  {register&&<small>3–32 letters, numbers, periods, underscores or hyphens</small>}
+ {reset&&<button type="button" disabled={busy} onClick={e=>{const username=new FormData(e.currentTarget.form!).get('username');if(!username)return say('Enter your username first.');run(async()=>say((await send('/api/email-recovery',{username})).message))}}>Email me a code</button>}
  {reset&&<label>Single-use recovery code<input required name="code" autoComplete="off"/></label>}
  <label>{reset?'New password':'Password'}<input required name="password" minLength={minimum} maxLength={128} type={visible?'text':'password'} autoComplete={register||reset?'new-password':'current-password'}/></label>
  {(register||reset)&&<><small>Use at least {minimum} characters.</small><label>Confirm password<input required name="confirm" type={visible?'text':'password'} autoComplete="new-password"/></label></>}

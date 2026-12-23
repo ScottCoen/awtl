@@ -2,14 +2,9 @@ import React from 'react'
 import {CalendarDays, ChevronRight} from 'lucide-react'
 import './schedule.css'
 
-import {weeks} from './league'
+import {weeks,league} from './league'
 export {weeks} from './league'
 const teams=Array.from(new Set(weeks.flatMap(w=>w.matches.flatMap(m=>[m.a,m.b])))).sort((a,b)=>a-b)
-export const fixtures=weeks.map(({date,matches})=>{
- const m=matches.find(({a,b})=>a===7||b===7)!
- return [date,m.course,m.nine,m.first,m.a===7?m.b:m.a] as const
-})
-
 export default function Schedule({states,myTeam}:{states:number[],myTeam?:number|null}){
  const params=new URLSearchParams(location.search)
  const selected=teams.find(n=>n===Number(params.get('team')))||0
@@ -33,13 +28,13 @@ export default function Schedule({states,myTeam}:{states:number[],myTeam?:number
     {myTeam&&<a href={url(week,selected===myTeam?0:myTeam)}>{selected===myTeam?'Show all teams':'My team'}</a>}
     {(week||selected)?<a href="/schedule">Reset filters</a>:null}
    </div>
-   <small>Sample schedule · {teams.length} teams · {weeks.length} weeks</small>
+   <small>{league.title} · {teams.length} teams · {weeks.length} weeks</small>
    {weeks.map(({date,matches},i)=>{
      if(week&&i+1!==week)return null
      const canceled=states[i]===3
      const rows=matches.filter(m=>!selected||m.a===selected||m.b===selected)
      return <article key={date}>
-       <h2><CalendarDays/> Week {i+1} · Monday, {date}</h2>
+       <h2><CalendarDays/> Week {i+1} · {weeks[i].day}, {date}{weeks[i].final?' · Final':''}</h2>
        {canceled&&<div role="alert">Weather cancellation · No play this week</div>}
        <div className="pair labels"><span>Matchup</span><span>Course</span><span>Tee times</span></div>
        {rows.map(({a,b,course,nine,first,second})=>{

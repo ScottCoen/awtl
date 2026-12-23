@@ -1,16 +1,17 @@
+import {league} from './league'
 import {Gate} from './Account'
 import React,{useState} from 'react'
 import {cards,lineup,allocation,strokesOn,type Match} from './Matchup'
 import './scores.css'
 
 type Pair=ReturnType<typeof lineup>[number]
-export type Draft={detail:boolean,gross:string[],points:string[],holes:string[][]}
+export type Draft={exception?:string,detail:boolean,gross:string[],points:string[],holes:string[][]}
 export const blank=():Draft=>({detail:false,gross:['',''],points:['',''],holes:Array.from({length:9},()=>['',''])})
 const valid=(x:string,min:number,max:number)=>/^\d{1,2}$/.test(x)&&+x>=min&&+x<=max
 const award=(a:number,b:number)=>a<b?2:a>b?0:1
 const sum=(v:number[])=>v.reduce((a,b)=>a+b,0)
 
-export function result(d:Draft,p:Pair,ranks:number[]){
+export function result(d:Draft,p:Pair,ranks:number[],par=36){
  const diff=p.left.hcp-p.right.hcp
  const holes=d.holes.map(([a,b],i)=>{
    const relief=strokesOn(ranks,ranks[i],Math.abs(diff))
@@ -29,6 +30,20 @@ export function result(d:Draft,p:Pair,ranks:number[]){
  const first=sum(holes.map(h=>h.points??0))
  const points=d.detail?(finished?[String(first),String(18-first)]:['','']):d.points
  const net=gross.map((v,i)=>valid(v,9,90)?+v-[p.left.hcp,p.right.hcp][i]:null)
+
+ const kind=d.exception||'normal'
+ if(kind!=='normal'){
+   const missing=Number(kind.slice(-1)),present=1-missing
+   const bonus=kind.startsWith('late')?2*missing:null
+   let total=kind==='weather'?10:null
+   if(net[present]!=null){
+     const delta=net[present]-par
+     const win=delta<=-4?17:delta===-3?16:delta===-2?15:delta<=2?14:Math.max(10,16-delta)
+     if(kind.startsWith('absent'))total=present?20-win:win
+     else if(bonus!==null&&valid(points[0],0,18))total=+points[0]+bonus
+   }
+   return {holes,gross,points,net,bonus,total}
+ }
  const bonus=net[0]===null||net[1]===null?null:award(net[0],net[1])
  const total=bonus!==null&&points.every(x=>valid(x,0,18))&&+points[0]+ +points[1]===18?+points[0]+bonus:null
  return {holes,gross,points,net,bonus,total}
@@ -44,14 +59,14 @@ export default function Scores({m,w,mode,date}:{m?:Match,w:number,mode:number,da
  return <Editor key={game.username} game={game} offline={offline} refresh={refresh} m={m} w={w} date={date} back={back}/>
 }
 export function started(d?:Draft|null){
- return d&&[...d.gross,...d.points,...d.holes.flat()].some(Boolean)
+ return d&&[d.exception&&d.exception!=='normal',...d.gross,...d.points,...d.holes.flat()].some(Boolean)
 }
 function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:string,back:string,game:Game,offline:boolean,refresh:()=>Promise<void>}){
  const original=game.groups
  const offset=m.nine==='Front'?0:9
  const course=cards[m.course]
  const ranks=course.rank.slice(offset,offset+9)
- const storage='working:'+game.username+endpoint(w,m)+original.map(g=>g.left.name+g.right.name).join()
+ const storage='working:'+league.key+':'+game.username+endpoint(w,m)+original.map(g=>g.left.name+g.right.name).join()
  const [edits,set]=useState<Record<number,Entry>>(()=>JSON.parse(sessionStorage.getItem(storage)||'{}'))
  const [busy,wait]=useState(-1)
  const [message,note]=useState('')
@@ -84,7 +99,7 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
    finally{wait(-1)}
  }
 
- const results=groups.map((g,i)=>result(drafts[i],g,ranks))
+ const results=groups.map((g,i)=>result(drafts[i],g,ranks,sum(course.par.slice(offset,offset+9))))
  const completed=results.filter(r=>r.total!==null)
  const left=sum(completed.map(r=>r.total!))
  const right=completed.length*20-left
@@ -128,7 +143,13 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  {pairs[i].subs.map((name,j)=>name&&<small key={j}>{name} replaces {j?original[i].right.name:original[i].left.name}</small>)}
  {changed&&<p role="alert">A newer version is saved. Your edits are still shown. Check scoring activity, then load the saved version to re-enter any missing changes.</p>}
  <fieldset disabled={swapping||changed}>
- <div className="methods">{['Quick entry','Hole by hole'].map((v,j)=><button key={v} aria-pressed={d.detail===!!j} onClick={()=>change({detail:!!j})}>{v}</button>)}</div>
+
+ {(game.rights.manage.some(Boolean)||d.exception&&d.exception!=='normal')&&<label>Outcome
+ <select disabled={!game.rights.manage.some(Boolean)} value={d.exception||'normal'} onChange={e=>{if(!started(d)||confirm('Clear this pair’s inputs and switch outcome? Save to apply.'))change({...blank(),exception:e.target.value})}}>
+ <option value="normal">Standard match</option><option value="weather">Weather · split 10–10</option>
+ {players.map((p,j)=><optgroup label={p.name} key={j}><option value={'absent'+j}>{p.name} · No show</option><option value={'late'+j}>{p.name} · Late arrival</option></optgroup>)}</select></label>}
+ {d.exception?.startsWith('late')&&<p>Enter the opponent’s gross and agreed hole points including forfeits.</p>}
+ <div hidden={!!d.exception&&d.exception!=='normal'}><div className="methods">{['Quick entry','Hole by hole'].map((v,j)=><button key={v} aria-pressed={d.detail===!!j} onClick={()=>change({detail:!!j})}>{v}</button>)}</div></div>
  <div className="twins">{players.map((p,j)=><div key={p.name}><b>{p.name}</b><small>Team {j?m.b:m.a} · HCP {p.hcp}</small></div>)}</div>
  <p>{allocation(ranks,offset,pair.left,pair.right)}</p>
  {d.detail?<><small>Pick up counts as 10. A holed 10 beats a pickup. + marks strokes received.</small>
@@ -142,6 +163,7 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  <b>{h.points===null?'–':h.points+'–'+(2-h.points)}</b></div>)}</>:null}
  <div className="twins">{players.map((p,j)=><div key={j}>
  {(['gross','points'] as const).map(field=>{
+ if(d.exception==='weather'||field==='gross'&&d.exception?.endsWith(String(j))||field==='points'&&d.exception?.startsWith('absent'))return null
  const val=r[field][j],min=field==='gross'?9:0,max=field==='gross'?90:18
  const label=field==='gross'?'Gross':'Hole points'
  return d.detail?<div key={field}>{label} <b>{val||'–'}</b></div>:<label key={field}>{label}

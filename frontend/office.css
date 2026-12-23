@@ -1,0 +1,60 @@
+.page:has(.office){max-width:none}
+.page:has(.office)>section{padding:0}
+.office{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:680px}
+.office>aside{display:flex;flex-direction:column;background:#092451;padding:18px 10px;gap:2px}
+.office aside a{display:flex;align-items:center;color:#e9f2ff;gap:12px;text-align:left;padding:0 12px;min-height:45px;border-radius:9px;font-size:16px}
+.office aside a:hover,.office aside a[aria-current]{background:#215285;color:white}
+.office aside a[aria-current]{box-shadow:inset 4px 0 #ff435c}
+.desk{padding:30px;min-width:0;overflow-wrap:anywhere}
+.desk .jump{display:none}
+.deskTitle,.steps,.commit{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:24px}
+.deskTitle span{background:#e3f1ff;color:#194671;padding:6px 12px;border-radius:16px;font-size:15px}
+.desk select,.report select,.desk textarea{width:100%;min-width:0;font:inherit;color:#0a244e;border:1px solid #8fa8c1;background:white;border-radius:8px;padding:10px;min-height:46px}
+.desk textarea{min-height:100px}
+.desk button:not(.methods button),.report button{background:#114a81;color:white;border-radius:9px;padding:10px 15px;font-size:16px}
+.desk button:disabled,.desk fieldset:disabled{opacity:.55;cursor:default}
+.desk label,.report label{display:block;margin:12px 0;font-weight:600}
+.desk label :is(input,textarea,select){margin-top:5px;font-weight:400}
+.desk input[type=checkbox]{display:inline-block;width:21px;min-height:21px;vertical-align:middle;margin-right:6px}
+.desk fieldset{border:0;margin:0;padding:0;min-width:0}
+.desk .split,.fixtureEdit,.overview,.holeEdit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center;margin:10px 0}
+.fixtureEdit{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 12px}
+.overview{grid-template-columns:repeat(4,minmax(0,1fr))}
+.overview div,.seasonCover,.task,.fixtureEdit,.flight{padding:16px;background:#f1f7fc;border-radius:12px;margin:12px 0;border:1px solid #d5e2ef}
+.overview strong{display:block;font-size:32px}
+.seasonCover{background:#0c3561 url(/course.svg) right bottom/50% auto no-repeat;color:white;padding:24px}
+.seasonCover b{font-size:25px}
+.seasonCover a{color:white;text-decoration:underline}
+.desk .steps{justify-content:start;gap:6px}
+.steps a{font-size:15px;background:#ecf4fb;color:#183e6a;border-radius:9px;padding:12px}
+.steps a.chosen{background:#092451;color:white}
+.desk .commit{justify-content:start;padding-top:18px;border-top:1px solid #becfe0;margin:20px 0 0}
+.desk .commit button:first-child{background:#c71530}
+.holeEdit{grid-template-columns:.55fr 1fr 1fr 1fr;gap:6px}
+.desk summary,.report summary{cursor:pointer;font-weight:650;padding:14px 0;border-bottom:1px solid #cbd8e6}
+.message{position:sticky;top:5px;z-index:1;background:#fff1ca;border-left:5px solid #cb8a20;padding:14px;margin:14px 0}
+.standings tr.cut td{border-bottom:3px solid #24755a}
+.report table{font-size:16px}
+.report,.standings{overflow-x:auto}
+.desk code{display:block;white-space:pre-wrap;word-break:break-word;padding:14px;background:#eef5fc}
+@media(max-width:920px){
+ .office{display:block;min-height:0}
+ .office>aside{display:none}
+ .desk{padding:15px}
+ .desk .jump{display:block;background:#092451;color:white;margin-bottom:18px}
+ .deskTitle{margin-bottom:12px}
+ .overview,.fixtureEdit{grid-template-columns:1fr 1fr;gap:8px}
+ .overview div{margin:0}
+ .seasonCover{background-size:44% auto;padding:15px}
+ .desk .split{grid-template-columns:minmax(0,1fr);gap:5px}
+ .desk input,.desk select{padding:7px;font-size:16px}
+ .desk .methods{font-size:14px}
+ .desk .flight{padding:10px}
+ .report td,.report th,.standings td,.standings th{padding:12px 4px;font-size:14px}
+}
+@media print{
+ body:has(.report,.standings){background:white;padding:0;color:black}
+ .report .screenOnly,.page:has(.report,.standings)>.crumb,.report a,header,.page>section>footer{display:none!important}
+ .page:has(.report,.standings) section{box-shadow:none;border:none;overflow:visible;padding:0}
+ .report article,.report tr{break-inside:avoid}
+}

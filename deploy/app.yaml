@@ -19,6 +19,7 @@ spec:
             - {name: LEAGUE_ENV, value: homelab}
           envFrom:
             - secretRef: {name: db}
+            - secretRef: {name: league-smtp, optional: true}
           ports:
             - containerPort: 8080
           readinessProbe:

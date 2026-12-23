@@ -6,7 +6,7 @@ import './management.css'
 
 type User=Me & {id:number,enabled:boolean}
 type Directory={users:User[],pool:{team:number,name:string}[][],logs:{id:number,who:string,action:string,subject:string,recorded:string,details:any}[]}
-export function Management({me}:{me?:Me|null}){
+export function Management({me,initial}:{initial?:string,me?:Me|null}){
  const [data,load]=useState<Directory>()
  const [msg,notify]=useState('')
  const [busy,wait]=useState(false)
@@ -15,7 +15,7 @@ export function Management({me}:{me?:Me|null}){
  const minimum=useMinimum()
  const admin=me?.role==='Admin'
  const t=admin?team:me?.team
- const [tab,select]=useState('Users')
+ const [tab,select]=useState(initial||'Users')
  async function refresh(){
   const r=await fetch('/api/management')
   if(!r.ok)throw Error('Access denied. Refresh to check your role.')
@@ -35,7 +35,7 @@ export function Management({me}:{me?:Me|null}){
  const roster=names[(t||1)-1].split('|')
  const officers=users.filter(u=>u.enabled&&u.team===t)
  return <div className="management">
- {admin&&<div className="methods">{['Users','Teams','Activity'].map(v=><button key={v} aria-pressed={tab===v} onClick={()=>{select(v);notify('')}}>{v}</button>)}</div>}
+ {admin&&!initial&&<div className="methods">{['Users','Teams','Activity'].map(v=><button key={v} aria-pressed={tab===v} onClick={()=>{select(v);notify('')}}>{v}</button>)}</div>}
  {msg&&<div className="feedback" role="status">{msg}</div>}
  {admin&&tab==='Users'?<>
  <details><summary>Create an account</summary>

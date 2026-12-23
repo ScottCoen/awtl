@@ -47,6 +47,7 @@ export function changes(before:Entry|null,after:Entry,offset:number,names:string
   if((old||'')!==value)notes.push(field+' · '+(old||'—')+' → '+(value||'—'))
  }
  const d=after.draft,prev=before?.draft
+ if((d?.exception||'normal')!==(prev?.exception||'normal'))notes.push('Outcome · '+(d?.exception||'normal'))
  if(!!d?.detail!==!!prev?.detail)notes.push(d?.detail?'Switched to hole by hole':'Switched to quick entry')
  names.forEach((original,j)=>{
   const name=after.subs[j]||original

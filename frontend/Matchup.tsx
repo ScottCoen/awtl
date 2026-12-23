@@ -20,7 +20,7 @@ export function Teams({w,mode}:{w:number,mode:number}){
  const [dir,set]=React.useState<any>()
  React.useEffect(()=>{fetch('/api/directory/'+(w+1)).then(r=>r.json()).then(set)},[w])
  if(!dir)return <p>Loading rosters…</p>
- return <><p>Week {w+1} · 12 teams · 60 sample golfers</p><div className="rosters">{names.map((_,i)=><article key={i}><h2>Team {i+1}</h2>
+ return <><p>Week {w+1} · {names.length} teams · {names.length*5} golfers</p><div className="rosters">{names.map((_,i)=><article key={i}><h2>Team {i+1}</h2>
  {roster(i+1,w,mode).map(p=><div key={p.name}><b>{p.flight}</b><span>{p.name}{dir.leaders[p.name]?' · '+dir.leaders[p.name]:''}{dir.pool.some(x=>x.name===p.name)?' · Off':''}</span> HCP {p.hcp}</div>)}</article>)}</div></>
 }
 export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:number}){
@@ -34,7 +34,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  const base=game.groups
  const teams=[m.a,m.b]
  return <div className="matchday">
- <div className="matchhead"><div><b>White Tee League · Week {w+1} · {date}, 2027</b>
+ <div className="matchhead"><div><b>White Tee League · Week {w+1} · {date}, {league.year}</b>
  <h2>Team {m.a} vs Team {m.b}</h2>
  {m.course} · {m.nine} nine · White tees · Par {nine(card.par).reduce((n,x)=>n+x)}</div>
   {mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Enter scores &amp; subs</a>}
@@ -47,7 +47,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  <strong>{allocation(ranks,offset,left,right)}</strong></article>)}</div>
  <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}>Team {n} · {game.pool.find(p=>p.team===n)?.name}</p>)}</div>
  <div className="holegrid">{[ ['Hole',...ranks.map((_,i)=>offset+i+1)],['Par',...nine(card.par)],['HCP',...ranks],['Yards',...nine(card.yards)] ].flatMap(row=>row.map((x,i)=><span key={row[0]+'-'+i}>{x}</span>))}</div>
- <p className="screenOnly">Players are paired by handicap. Strokes go to the higher playing handicap, starting at the lowest hole HCP on this nine. <a href={card.source}>View scorecard ↗</a></p>
+ <p className="screenOnly">Players are paired by handicap. Strokes go to the higher playing handicap, starting at the lowest hole HCP on this nine. {card.source&&<a href={card.source}>View scorecard ↗</a>}</p>
  <small>Sample lineups · {offset?'Holes 10–18':'Holes 1–9'} · {m.course==='Door Creek'?'Provisional Door Creek rankings — verify with club':'The Bridges club scorecard, 2016'}</small>
  <div className="paper">{teams.map(n=>{
  const side=n===m.a?'left':'right'

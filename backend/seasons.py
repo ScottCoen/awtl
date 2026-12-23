@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS mail_queue (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, recipient text NOT NULL, subject text NOT NULL,
  message text NOT NULL, status text DEFAULT 'Queued', created timestamptz DEFAULT now(), error text
 );
+CREATE TABLE IF NOT EXISTS pairing_order (
+ season text REFERENCES seasons, week int, ordering jsonb NOT NULL, PRIMARY KEY(season,week)
+);
+ALTER TABLE scorers ADD COLUMN IF NOT EXISTS email_code text;
+ALTER TABLE scorers ADD COLUMN IF NOT EXISTS email_sent timestamptz;
 ALTER TABLE scorers ADD COLUMN IF NOT EXISTS mail_opt boolean DEFAULT false
 """
 def install(c):
@@ -142,6 +147,7 @@ def load(c):
     prior=past(c)
     rosters=roster_at(d,{})
     teams={p['name']:t for t,players in rosters.items() for p in players}
+    orders=dict(c.execute(text("SELECT week,ordering FROM pairing_order WHERE season=:s"),dict(s=row.key)).all())
     calendar=[]
     for i,w in enumerate(d['weeks']):
         day=date.fromisoformat(w['date'])
@@ -154,6 +160,10 @@ def load(c):
         w.update(iso=w['date'],day=day.strftime('%A'),date=day.strftime('%b ')+str(day.day),
                  handicaps=h,final=i+1 in finals)
         players=roster_at(d,h)
+        order=orders.get(i+1,h)
+        for roster in players.values():
+            for p in roster:
+                p['pairOrder']=order.get(p['name'],next(x['full'] for x in rosters[teams[p['name']]] if x['name']==p['name']))
         pool=[dict(next(p for p in players[t] if p['name']==name),team=t,off=True) for t,name in enumerate(w['off'],1)]
         calendar.append(dict(pool=pool,rosters=players,matches={str(m['a']):m for m in w['matches']}))
     d.update(key=row.key,revision=row.revision,standings=standings(d,list(finals.values())),championship=row.championship)

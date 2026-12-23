@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react'
 import {Gate,returnLink} from './Account'
-import {weeks,lineup} from './league'
+import {weeks,lineup,names} from './league'
 import {playing,send,type Game} from './Shared'
 import {blank,result,started} from './Scores'
 import {cards} from './Matchup'
@@ -52,7 +52,7 @@ function Results({w,data}:Props){
    const saved=game.pairs[i]
    const points=6+(i+m.a)%7
    const draft=sample?{...blank(),gross:[String(33+pair.left.hcp+(m.a+i)%8),String(33+pair.right.hcp+(m.b+i)%7)],points:[String(points),String(18-points)]}:saved.draft||blank()
-   const r=result(draft,pair,cards[m.course].rank.slice(off,off+9))
+   const r=result(draft,pair,cards[m.course].rank.slice(off,off+9),cards[m.course].par.slice(off,off+9).reduce((a,b)=>a+b,0))
    return [pair.left,pair.right].map((p,j)=>({
     name:p.name,Team:j?m.b:m.a,hcp:p.hcp,Gross:r.gross[j]?+r.gross[j]:null,Net:r.net[j],
     Points:r.total===null?null:j?20-r.total:r.total,sub:saved.subs[j],course:m.course,match:m.a,
@@ -69,7 +69,7 @@ function Results({w,data}:Props){
  {sample&&<p className="exampleNote">Illustrative scores · Unsaved</p>}
  <div className="metrics"><span>Reported<b>{posted.length} / {list.length}</b></span><span>Low gross<b>{low('Gross')}</b></span><span>Low net<b>{low('Net')}</b></span></div>
  <div className="tools"><input type="search" aria-label="Search golfer" placeholder="Find a golfer" value={query} onChange={e=>search(e.target.value)}/>
- <select aria-label="Team" value={team} onChange={e=>filter(+e.target.value)}><option value={0}>All teams</option>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select>
+ <select aria-label="Team" value={team} onChange={e=>filter(+e.target.value)}><option value={0}>All teams</option>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select>
  <select aria-label="Sort results" value={sort} onChange={e=>order(e.target.value)}>{['Team','Name','Gross','Net','Points'].map(x=><option key={x} value={x}>By {x.toLowerCase()}</option>)}</select></div>
  <small>Dash = pending · Select a golfer for details.</small>
  {!list.length&&<p>No matching golfers.</p>}
@@ -111,7 +111,7 @@ function Board({w,data,request}:Props & {request:boolean}){
  post('/open',{player:slots.find(s=>s.i===Number(v.get('pair')))?.p.name,matchup:m.a,pair:Number(v.get('pair')),side,note:v.get('note')})
  }}>
  <p>Request coverage before scoring starts.</p>
- <label>Team<select disabled={data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
+ <label>Team<select disabled={data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
  <p>{m.course} · {m.nine} nine · vs Team {side?m.a:m.b}</p>
  {slots.length?<><label>Golfer needing coverage<select name="pair" key={team}>{slots.map(s=><option key={s.i} value={s.i}>{s.p.name} · {s.time}</option>)}</select></label>
  <label>Note (optional)<textarea name="note" maxLength={240}/></label>

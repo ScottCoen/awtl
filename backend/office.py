@@ -2,7 +2,7 @@
 import os, secrets, re, smtplib, ssl, copy
 from datetime import date
 from email.message import EmailMessage
-from fastapi import APIRouter,Request,Response,HTTPException
+from fastapi import BackgroundTasks,APIRouter,Request,Response,HTTPException
 from sqlalchemy import text
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
@@ -37,6 +37,34 @@ def notify_opening(c,w,m,body,player):
 
 def enabled():
     return all(os.getenv(x) for x in ('SMTP_HOST','SMTP_FROM','SMTP_USERNAME','SMTP_PASSWORD')) and os.getenv('LEAGUE_SEND')=='yes'
+
+def send_recovery(name):
+    code=secrets.token_urlsafe(24)
+    with app.db.begin() as c:
+        recipient=c.scalar(text("""UPDATE scorers s SET email_sent=now(),email_code=:digest
+            FROM golfers g WHERE s.linked=g.name AND s.username=:name AND s.enabled AND s.mail_opt
+            AND g.email<>'' AND NOT g.retired AND (s.email_sent IS NULL OR s.email_sent<now()-interval '10 minutes')
+            RETURNING g.email"""),dict(name=name,digest=app.digest(code)))
+    if not recipient or not address(recipient):return
+    msg=EmailMessage()
+    msg['From']=os.environ['SMTP_FROM']
+    msg['To']=recipient
+    msg['Subject']='White Tee League recovery code'
+    msg.set_content('This single-use code expires in 15 minutes. Ignore it if you did not request it.\n'+code)
+    try:
+        with smtplib.SMTP(os.environ['SMTP_HOST'],int(os.getenv('SMTP_PORT','587')),timeout=8) as smtp:
+            smtp.starttls(context=ssl.create_default_context())
+            smtp.login(os.environ['SMTP_USERNAME'],os.environ['SMTP_PASSWORD'])
+            smtp.send_message(msg)
+    except (OSError,smtplib.SMTPException):
+        return
+
+@router.post('/email-recovery')
+def recovery(body:dict,request:Request,tasks:BackgroundTasks):
+    app.write_check(request)
+    check(enabled(),'Email is disabled. Use your saved recovery code.')
+    tasks.add_task(send_recovery,str(body.get('username',''))[:32].lower())
+    return dict(message='If your account is linked and opted in, check your email for a 15-minute code.')
 
 def dispatch(c):
     check(enabled(),'SMTP is disabled. Configure a mail secret and enable delivery first.')
@@ -131,7 +159,13 @@ def save_season(c,body):
                     name=match['course']
                     check(old['cards'][name]==d['cards'][name],'This scorecard is in use. Save changes in a draft for next season.')
         if old.get('captains')!=d.get('captains'):
-            assign_captains(c,d,True)
+            for i,team in enumerate(d['teams'],1):
+                captain=d['captains'].get(str(i))
+                if captain!=old.get('captains',{}).get(str(i)):
+                    for p in team:
+                        c.execute(text("""UPDATE scorers SET role=CASE WHEN linked=:cap AND enabled THEN 'Captain'
+                            WHEN role='Captain' THEN 'Member' ELSE role END WHERE linked=:n AND role<>'Admin'"""),
+                            dict(n=p['name'],cap=captain))
     elif publish:
         check(not c.scalar(text("SELECT 1 FROM coverage WHERE status='Open' AND season=:k LIMIT 1"),dict(k=ctx().key)),'Close open requests before switching seasons.')
         c.execute(text("UPDATE seasons SET status='Archived',revision=revision+1 WHERE status='Published'"))
@@ -207,6 +241,11 @@ def manage(action:str,body:dict,request:Request):
     app.write_check(request)
     with app.transaction(request) as c:
         u=app.require_admin(c,request)
+        # Preserve pair indexes before any history change can reorder later games.
+        for w in c.execute(text("""SELECT week FROM league_edits WHERE season=:s UNION
+                SELECT week FROM coverage WHERE season=:s"""),dict(s=ctx().key)).scalars():
+            c.execute(text("INSERT INTO pairing_order VALUES (:s,:w,:o) ON CONFLICT DO NOTHING"),
+                      dict(s=ctx().key,w=w,o=Jsonb(ctx().data['weeks'][w-1]['handicaps'])))
         out=dict(message='Saved.')
         try:
             if action=='season':
