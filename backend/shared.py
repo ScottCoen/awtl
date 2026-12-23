@@ -1,3 +1,4 @@
+from typing import Literal
 import os
 minimum=4 if os.getenv('LEAGUE_ENV')=='homelab' else 12
 import json
@@ -10,9 +11,6 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StrictBool
 from sqlalchemy import text
 from psycopg.types.json import Jsonb
-
-with open("schedule.json", encoding="utf8") as source:
-    schedule = json.load(source)
 
 router = APIRouter(prefix="/api")
 hasher = PasswordHasher()
@@ -60,7 +58,7 @@ CREATE TABLE IF NOT EXISTS rotation (
 
 
 """
-season = 'preview-2027'
+
 
 def install(engine):
     global db
@@ -68,12 +66,13 @@ def install(engine):
     with db.begin() as conn:
         for statement in schema.split(';'):
             conn.execute(text(statement))
+        seasons.install(conn)
 
 def digest(token):
     return sha256(token.encode()).hexdigest()
 
 def actor(c, req):
-    return c.execute(text("""SELECT u.id,u.username,u.linked AS golfer,u.role FROM scorer_sessions s
+    return c.execute(text("""SELECT u.id,u.username,u.linked AS golfer,u.role,u.mail_opt FROM scorer_sessions s
         JOIN scorers u ON u.id=s.scorer WHERE u.enabled AND digest=:key AND expires>now()"""),
         dict(key=digest(req.cookies.get(cookie,'')))).first()
 
@@ -130,18 +129,18 @@ def account(action:str, body:Credentials, request:Request, response:Response):
 @router.post('/logout')
 def logout(request:Request,response:Response):
     write_check(request)
-    with db.begin() as c:
+    with transaction(request) as c:
         c.execute(text('DELETE FROM scorer_sessions WHERE digest=:key'),dict(key=digest(request.cookies.get(cookie,''))))
     response.delete_cookie(cookie,secure=True)
 
 def fixture(w,m):
-    if not 1<=w<=len(schedule) or str(m) not in schedule[w-1]['matches']:
+    if not 1<=w<=len(ctx().schedule) or str(m) not in ctx().schedule[w-1]['matches']:
         raise HTTPException(404,'Unknown matchup.')
-    return schedule[w-1]['matches'][str(m)]
+    return ctx().schedule[w-1]['matches'][str(m)]
 
 def latest(c,w):
     rows=c.execute(text("""SELECT DISTINCT ON (matchup,pair) matchup,pair,id,after_state
-        FROM league_edits WHERE season=:s AND week=:w ORDER BY matchup,pair,id DESC"""),dict(s=season,w=w))
+        FROM league_edits WHERE season=:s AND week=:w ORDER BY matchup,pair,id DESC"""),dict(s=ctx().key,w=w))
     return {(r.matchup,r.pair):dict(version=r.id,**r.after_state) for r in rows}
 
 def options(w,m,states,pool):
@@ -151,10 +150,9 @@ def options(w,m,states,pool):
 
 @router.get('/games/{w}/{m}')
 def game(w:int,m:int,request:Request,response:Response):
-    fixture(w,m)
     response.headers['Cache-Control']='no-store'
-    with db.begin() as c:
-        c.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'))
+    with transaction(request) as c:
+        fixture(w,m)
         user=actor(c,request)
         states=latest(c,w)
         pool=weekly_pool(c,w)
@@ -164,7 +162,7 @@ def game(w:int,m:int,request:Request,response:Response):
             history=c.execute(text("""SELECT e.id,e.recorded,e.pair,u.username,e.before_state,e.after_state
                 FROM league_edits e JOIN scorers u ON u.id=e.actor
                 WHERE season=:s AND week=:w AND matchup=:m ORDER BY e.id DESC"""),
-                dict(s=season,w=w,m=m)).mappings().all()
+                dict(s=ctx().key,w=w,m=m)).mappings().all()
         else:
             for p in pairs:
                 p['draft']=None
@@ -172,6 +170,7 @@ def game(w:int,m:int,request:Request,response:Response):
                     pool=pool,leaders=lead_map(c),groups=groups(w,m,pool),rights=rights(user,w,m,states,pool),available=options(w,m,states,pool) if user else [])
 
 class Draft(BaseModel):
+    exception:Literal['normal','weather','absent0','absent1','late0','late1']='normal'
     detail:StrictBool
     gross:tuple[str,str]
     points:tuple[str,str]
@@ -193,16 +192,16 @@ def validate(d):
         raise HTTPException(422,'Check gross scores (9–90) and hole points (0–18).')
 
 def started(d):
-    return d and any(d['gross']+d['points']+[v for row in d['holes'] for v in row])
+    return d and (d.get('exception','normal')!='normal' or any(d['gross']+d['points']+[v for row in d['holes'] for v in row]))
 
 @router.put('/games/{w}/{m}/{pair}')
 def edit(w:int,m:int,pair:int,body:Change,request:Request):
     write_check(request)
-    fixture(w,m)
     if not 0<=pair<4:
         raise HTTPException(404)
     validate(body.draft)
-    with db.begin() as c:
+    with transaction(request) as c:
+        fixture(w,m); seasons.editable(w)
         user=actor(c,request)
         if not user or user.username!=body.username:
             raise HTTPException(401,'Sign in again before saving.')
@@ -226,6 +225,8 @@ def apply_change(c,user,w,m,pair,body,claim=False):
         if body.players!=(group['left']['name'],group['right']['name']):
             raise HTTPException(409,'The rotation changed. Reload this matchup.')
     after=body.model_dump(mode='json',include={'draft','subs'})
+    if after['draft']['exception']!= (current.get('draft') or {}).get('exception','normal') and not any(permission['manage']):
+        raise HTTPException(403,'Special outcomes require a team officer.')
     if previous!=after['subs']:
         if started(current.get('draft')) or started(after['draft']):
             raise HTTPException(409,'Save an empty scorecard before changing players.')
@@ -237,12 +238,12 @@ def apply_change(c,user,w,m,pair,body,claim=False):
         if name!=previous[side] or started(after['draft']):
             c.execute(text("""UPDATE coverage SET status=:status,substitute=:sub,handled_by=:actor
                  WHERE season=:s AND week=:w AND matchup=:m AND pair=:i AND side=:side AND status='Open'"""),
-                 dict(status='Filled' if name else 'Closed',sub=name or None,actor=user.id,s=season,w=w,m=m,i=pair,side=side))
+                 dict(status='Filled' if name else 'Closed',sub=name or None,actor=user.id,s=ctx().key,w=w,m=m,i=pair,side=side))
         if name!=previous[side] and previous[side]:
             c.execute(text("""UPDATE coverage SET status='Replaced' WHERE season=:s AND week=:w AND matchup=:m
-                AND pair=:i AND side=:side AND status='Filled'"""),dict(s=season,w=w,m=m,i=pair,side=side))
+                AND pair=:i AND side=:side AND status='Filled'"""),dict(s=ctx().key,w=w,m=m,i=pair,side=side))
     return c.scalar(text("""INSERT INTO league_edits(season,week,matchup,pair,actor,before_state,after_state)
-        VALUES(:s,:w,:m,:i,:a,:old,:new) RETURNING id"""),dict(s=season,w=w,m=m,i=pair,a=user.id,
+        VALUES(:s,:w,:m,:i,:a,:old,:new) RETURNING id"""),dict(s=ctx().key,w=w,m=m,i=pair,a=user.id,
         old=Jsonb(current) if current else None,new=Jsonb(after)))
 
 
@@ -255,9 +256,9 @@ def signed(c,request):
 @router.get('/me')
 def me(request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
-    with db.begin() as c:
+    with transaction(request) as c:
         u=actor(c,request)
-        return dict(username=u.username,golfer=u.golfer,role=u.role,team=teams.get(u.golfer)) if u else None
+        return dict(username=u.username,golfer=u.golfer,role=u.role,mail=u.mail_opt,team=ctx().teams.get(u.golfer)) if u else None
 
 class Security(BaseModel):
     current:str=Field(max_length=128)
@@ -284,23 +285,21 @@ def security(body:Security,request:Request,response:Response):
 
 @router.get('/week/{w}')
 def weekly(w:int,request:Request,response:Response):
-    if not 1<=w<=len(schedule):
-        raise HTTPException(404)
     response.headers['Cache-Control']='no-store'
-    with db.begin() as c:
-        c.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'))
+    with transaction(request) as c:
+        if not 1<=w<=len(ctx().schedule): raise HTTPException(404)
         user=signed(c,request)
         states=latest(c,w)
         board=c.execute(text("""SELECT r.id,r.matchup,r.pair,r.side,r.note,r.status,r.substitute,
             u.username AS author FROM coverage r JOIN scorers u ON u.id=r.owner_id
-            WHERE season=:s AND week=:w ORDER BY r.id DESC"""),dict(s=season,w=w)).mappings().all()
+            WHERE season=:s AND week=:w ORDER BY r.id DESC"""),dict(s=ctx().key,w=w)).mappings().all()
         pool=weekly_pool(c,w)
         games={}
-        for key in schedule[w-1]['matches']:
+        for key in ctx().schedule[w-1]['matches']:
             m=int(key)
             games[key]=dict(pool=pool,groups=groups(w,m,pool),rights=rights(user,w,m,states,pool),available=options(w,m,states,pool),
                 pairs=[states.get((m,i),dict(version=0,subs=['',''],draft=None)) for i in range(4)])
-        return dict(games=games,board=board,team=teams.get(user.golfer),role=user.role,username=user.username,golfer=user.golfer)
+        return dict(games=games,board=board,team=ctx().teams.get(user.golfer),role=user.role,username=user.username,golfer=user.golfer)
 
 class Opening(BaseModel):
     player:str
@@ -313,8 +312,8 @@ class Opening(BaseModel):
 def post_opening(w:int,body:Opening,request:Request):
     write_check(request)
     m=body.matchup
-    fixture(w,m)
-    with db.begin() as c:
+    with transaction(request) as c:
+        fixture(w,m); seasons.editable(w)
         user=signed(c,request)
         c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
         t=(m,fixture(w,m)['b'])[body.side]
@@ -328,19 +327,23 @@ def post_opening(w:int,body:Opening,request:Request):
             raise HTTPException(409,'This slot is filled or scoring has started.')
         posted=c.scalar(text("""INSERT INTO coverage(season,week,matchup,pair,side,note,owner_id)
               VALUES(:s,:w,:matchup,:pair,:side,:note,:u) ON CONFLICT DO NOTHING RETURNING id"""),
-              dict(s=season,w=w,u=user.id,**body.model_dump()))
+              dict(s=ctx().key,w=w,u=user.id,**body.model_dump()))
         if not posted:
             raise HTTPException(409,'There is already an open request for this player.')
+        from office import notify_opening
+        notify_opening(c,w,m,body,player)
         return posted
 
 @router.post('/week/{w}/requests/{rid}/{action}')
 def respond(w:int,rid:int,action:str,request:Request):
     write_check(request)
-    with db.begin() as c:
+    with transaction(request) as c:
+        if not 1<=w<=len(ctx().schedule): raise HTTPException(404)
+        if action=="claim": seasons.editable(w)
         user=signed(c,request)
         c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
         row=c.execute(text("""SELECT * FROM coverage WHERE id=:id AND week=:w AND season=:s AND status='Open'
-                         FOR UPDATE"""),dict(id=rid,w=w,s=season)).first()
+                         FOR UPDATE"""),dict(id=rid,w=w,s=ctx().key)).first()
         if not row:
             raise HTTPException(409,'This opening is no longer available.')
         if action=='cancel' and (row.owner_id==user.id or manages(user,(row.matchup,fixture(w,row.matchup)['b'])[row.side])):
@@ -357,36 +360,27 @@ def respond(w:int,rid:int,action:str,request:Request):
         body=Change(version=state.get('version',0),username=user.username,draft=draft,subs=subs)
         return apply_change(c,user,w,row.matchup,row.pair,body,claim=True)
 
-from typing import Literal
+
 
 ADMIN='Admin'
 CAP='Captain'
 VICE='Vice Captain'
-rosters={}
-for p in schedule[0]['pool']:
-    rosters[p['team']]=[p]
-for match in schedule[0]['matches'].values():
-    for g in match['groups']:
-        rosters[match['a']].append(g['left'])
-        rosters[match['b']].append(g['right'])
-teams={p['name']:t for t,players in rosters.items() for p in players}
-
 def manages(u,t):
-    return bool(u and (u.role==ADMIN or (u.role in (CAP,VICE) and teams.get(u.golfer)==t)))
+    return bool(u and (u.role==ADMIN or (u.role in (CAP,VICE) and ctx().teams.get(u.golfer)==t)))
 
 def lead_map(c):
     return {r.linked:r.role for r in c.execute(text("SELECT linked,role FROM scorers WHERE enabled AND role IN ('Captain','Vice Captain')"))}
 
 def weekly_pool(c,w):
-    changes=dict(c.execute(text('SELECT team,golfer FROM rotation WHERE week=:w AND season=:s'),dict(w=w,s=season)).tuples().all())
-    return [dict(next(p for p in rosters[t] if p['name']==changes.get(t,orig['name'])),team=t,off=True)
-            for orig in schedule[w-1]['pool'] for t in [orig['team']]]
+    changes=dict(c.execute(text('SELECT team,golfer FROM rotation WHERE week=:w AND season=:s'),dict(w=w,s=ctx().key)).tuples().all())
+    return [dict(next(p for p in ctx().schedule[w-1]["rosters"][t] if p['name']==changes.get(t,orig['name'])),team=t,off=True)
+            for orig in ctx().schedule[w-1]['pool'] for t in [orig['team']]]
 
 def groups(w,m,pool):
     f=fixture(w,m)
     out={p['name'] for p in pool}
     def active(team):
-        return sorted([dict(p,off=False) for p in rosters[team] if p['name'] not in out],key=lambda p:p['full'])
+        return sorted([dict(p,off=False) for p in ctx().schedule[w-1]["rosters"][team] if p['name'] not in out],key=lambda p:p['full'])
     return [dict(left=a,right=b,time=f['first' if i<2 else 'second'])
             for i,(a,b) in enumerate(zip(active(m),active(f['b'])))]
 
@@ -396,7 +390,7 @@ def rights(u,w,m,states,pool):
     for i,g in enumerate(groups(w,m,pool)):
         subs=states.get((m,i),{}).get('subs',['',''])
         score.append(any(sides) or bool(u and u.golfer in [subs[0] or g['left']['name'],subs[1] or g['right']['name']]))
-    return dict(manage=sides,score=score)
+    return dict(manage=sides,score=score) if w not in ctx().finals and not ctx().data['weeks'][w-1].get('cancelled') else dict(manage=[False,False],score=[False]*4)
 
 def log(c,u,action,subject,details):
     c.execute(text('INSERT INTO management_log(who,action,subject,details) VALUES(:u,:a,:t,:d)'),
@@ -412,25 +406,25 @@ def management_lock(c):
     c.execute(text('SELECT pg_advisory_xact_lock(2027,0)'))
 
 def public_user(r):
-    return dict(id=r.id,username=r.username,golfer=r.linked,team=teams.get(r.linked),role=r.role,enabled=r.enabled)
+    return dict(id=r.id,username=r.username,golfer=r.linked,team=ctx().teams.get(r.linked),role=r.role,enabled=r.enabled)
 
 @router.get('/management')
 def users(request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
-    with db.begin() as c:
+    with transaction(request) as c:
         u=signed(c,request)
-        t=teams.get(u.golfer)
+        t=ctx().teams.get(u.golfer)
         if u.role==ADMIN:
             rows=c.execute(text('SELECT id,username,linked,role,enabled FROM scorers ORDER BY username'))
             logs=c.execute(text('SELECT * FROM management_log ORDER BY id DESC LIMIT 60')).mappings().all()
         elif u.role in (CAP,VICE) and t:
             rows=c.execute(text('SELECT id,username,linked,role,enabled FROM scorers WHERE enabled AND linked=ANY(:members)'),
-                           dict(members=[p['name'] for p in rosters[t]]))
+                           dict(members=[p['name'] for p in ctx().rosters[t]]))
             logs=[]
         else:
             raise HTTPException(403,'Team management access required.')
         return dict(users=[public_user(r) for r in rows],logs=logs,
-                    pool=[weekly_pool(c,i+1) for i in range(len(schedule))])
+                    pool=[weekly_pool(c,i+1) for i in range(len(ctx().schedule))])
 
 class RoleEdit(BaseModel):
     golfer:str|None
@@ -440,13 +434,13 @@ class RoleEdit(BaseModel):
 @router.put('/management/users/{uid}')
 def change_role(uid:int,body:RoleEdit,request:Request):
     write_check(request)
-    with db.begin() as c:
+    with transaction(request) as c:
         management_lock(c)
         u=require_admin(c,request)
         target=c.execute(text('SELECT id,username,linked,role,enabled FROM scorers WHERE id=:id FOR UPDATE'),dict(id=uid)).first()
         if not target:
             raise HTTPException(404,'Unknown user.')
-        if body.golfer is not None and body.golfer not in teams:
+        if body.golfer is not None and body.golfer not in ctx().teams:
             raise HTTPException(422,'Select a valid golfer.')
         if body.role in (CAP,VICE) and not body.golfer:
             raise HTTPException(422,'Team officers need a linked golfer.')
@@ -455,7 +449,7 @@ def change_role(uid:int,body:RoleEdit,request:Request):
         for r in c.execute(text('SELECT id,linked,role,enabled FROM scorers WHERE id<>:id'),dict(id=uid)):
             if body.golfer and r.linked==body.golfer:
                 raise HTTPException(409,'That golfer is already linked.')
-            if body.enabled and r.enabled and body.role in (CAP,VICE) and r.role==body.role and teams.get(r.linked)==teams[body.golfer]:
+            if body.enabled and r.enabled and body.role in (CAP,VICE) and r.role==body.role and ctx().teams.get(r.linked)==ctx().teams[body.golfer]:
                 raise HTTPException(409,'This team already has a '+body.role+'. Change the current assignment first.')
         c.execute(text('UPDATE scorers SET linked=:golfer,role=:role,enabled=:enabled WHERE id=:uid'),dict(uid=uid,**body.model_dump()))
         if not body.enabled:
@@ -481,13 +475,13 @@ class Delegate(BaseModel):
 @router.post('/management/vice')
 def delegate(body:Delegate,request:Request):
     write_check(request)
-    with db.begin() as c:
+    with transaction(request) as c:
         management_lock(c)
         u=signed(c,request)
         if u.role!=CAP:
             raise HTTPException(403,'Only the team captain can delegate.')
-        t=teams[u.golfer]
-        members=[p['name'] for p in rosters[t]]
+        t=ctx().teams[u.golfer]
+        members=[p['name'] for p in ctx().rosters[t]]
         if body.uid is not None:
             candidate=c.scalar(text("SELECT linked FROM scorers WHERE id=:id AND enabled AND role IN ('Member','Vice Captain') AND linked=ANY(:members)"),
                                dict(id=body.uid,members=members))
@@ -504,24 +498,24 @@ class Rotation(BaseModel):
 @router.put('/management/rotation/{w}/{team}')
 def rotate(w:int,team:int,body:Rotation,request:Request):
     write_check(request)
-    if not 1<=w<=len(schedule) or teams.get(body.golfer)!=team:
-        raise HTTPException(400,'Invalid week or golfer.')
-    with db.begin() as c:
+    with transaction(request) as c:
+        if not 1<=w<=len(ctx().schedule) or ctx().teams.get(body.golfer)!=team: raise HTTPException(400,'Invalid week or golfer.')
+        seasons.editable(w)
         management_lock(c)
         u=signed(c,request)
         if not manages(u,team):
             raise HTTPException(403,'Not your team.')
         c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
-        m=next(f['a'] for f in schedule[w-1]['matches'].values() if team in (f['a'],f['b']))
+        m=next(f['a'] for f in ctx().schedule[w-1]['matches'].values() if team in (f['a'],f['b']))
         states=latest(c,w)
         old=next(p['name'] for p in weekly_pool(c,w) if p['team']==team)
         if old==body.golfer:
             return
         if any(k[0]==m or old in r['subs'] for k,r in states.items()) or c.scalar(text(
-            "SELECT 1 FROM coverage WHERE season=:s AND week=:w AND matchup=:m AND status='Open'"),dict(s=season,w=w,m=m)):
+            "SELECT 1 FROM coverage WHERE season=:s AND week=:w AND matchup=:m AND status='Open'"),dict(s=ctx().key,w=w,m=m)):
             raise HTTPException(409,'Rotation locked by saved match history, an active sub assignment or an open request.')
         c.execute(text("""INSERT INTO rotation VALUES(:s,:w,:t,:g) ON CONFLICT(season,week,team)
-            DO UPDATE SET golfer=excluded.golfer"""),dict(s=season,w=w,t=team,g=body.golfer))
+            DO UPDATE SET golfer=excluded.golfer"""),dict(s=ctx().key,w=w,t=team,g=body.golfer))
         log(c,u,'Rotation','Team '+str(team),dict(week=w,off=body.golfer,previous=old))
 
 @router.get('/info')
@@ -529,9 +523,39 @@ def info():
     return dict(minimum=minimum)
 
 @router.get('/directory/{w}')
-def directory(w:int,response:Response):
-    if not 1<=w<=len(schedule):
-        raise HTTPException(404)
+def directory(w:int,request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
-    with db.begin() as c:
+    with transaction(request) as c:
+        if not 1<=w<=len(ctx().schedule): raise HTTPException(404)
         return dict(pool=weekly_pool(c,w),leaders=lead_map(c))
+
+from contextlib import contextmanager
+import seasons
+from seasons import ctx
+
+@contextmanager
+def transaction(request):
+    with db.begin() as c:
+        write=getattr(request,'method','GET') not in ('GET','HEAD')
+        if write:
+            management_lock(c)
+        else:
+            c.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'))
+        runtime=seasons.load(c)
+        if write and (request.headers.get('x-season',runtime.key)!=runtime.key or
+                      request.headers.get('x-revision',str(runtime.revision))!=str(runtime.revision)):
+            raise HTTPException(409,'Season settings changed. Refresh the page before saving.')
+        token=seasons.context.set(runtime)
+        try:
+            yield c
+        finally:
+            seasons.context.reset(token)
+
+@router.get('/league')
+def league(request:Request,response:Response):
+    response.headers['Cache-Control']='no-store'
+    with transaction(request) as c:
+        d=ctx().data
+        d['notices']=c.execute(text('SELECT title,message,urgent,created FROM notices WHERE visible ORDER BY urgent DESC,id DESC LIMIT 20')).mappings().all()
+        return d
+

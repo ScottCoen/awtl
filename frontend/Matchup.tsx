@@ -3,18 +3,8 @@ import {useGame,playing} from './Shared'
 import {Printer} from 'lucide-react'
 import './match.css'
 
-export const cards={
- 'Door Creek':{
-  source:'https://golfimprovement.ai/course/11397-door-creek-golf-course',
-  rank:[11,1,5,3,15,7,9,17,13,2,18,8,12,16,6,10,4,14],
-  par:[4,4,4,5,3,4,4,3,4,4,3,4,4,3,5,4,5,4],
-  yards:[344,374,334,499,114,386,410,159,315,388,177,365,314,137,484,399,486,378]},
- 'The Bridges':{
-  source:'https://www.golfthebridges.com/aboutus/course-info-scorecard/',
-  rank:[9,1,15,11,13,5,7,17,3,6,4,16,10,8,2,18,12,14],
-  par:[4,5,3,4,4,4,4,3,5,4,5,3,4,4,5,3,4,4],
-  yards:[331,510,148,325,308,382,344,138,547,360,493,159,350,380,536,134,323,325]}
-}
+import {cards,league} from './league'
+export {cards} from './league'
 import {names,roster,lineup,type Player,type Match} from './league'
 export {lineup,type Match} from './league'
 export function strokesOn(rank:number[],r:number,count:number){

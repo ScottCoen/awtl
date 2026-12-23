@@ -27,6 +27,8 @@ def ready():
 import shared
 shared.install(db)
 app.include_router(shared.router)
+import office
+app.include_router(office.router)
 
 def page():
     return FileResponse("static/index.html")
@@ -36,5 +38,6 @@ with open("pages.json", encoding="utf-8") as routes:
         app.add_api_route(path, page, methods=["GET"])
 
 app.mount("/", StaticFiles(directory="static", html=True))
+
 
 
