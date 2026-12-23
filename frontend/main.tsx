@@ -3,11 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {House, CalendarDays, Trophy, Ellipsis, MapPin, Clock3, Users, Megaphone, ChevronRight, Menu, CloudLightning} from 'lucide-react'
 import './style.css'
 
-const fixtures = [
-  ['May 10','Door Creek','Front','4:08 PM',4],
-  ['May 17','Meadows','Back','4:24 PM',8],
-  ['May 24','Door Creek','Back','4:16 PM',3]
-] as const
+import Schedule, {fixtures} from './Schedule'
 const modes = ['Playing','Sitting out','Need a substitute','Weather cancellation']
 const history = [48,45,52,44,46,41,47,43]
 function handicap(scores:number[]){
@@ -42,10 +38,10 @@ function App(){
  const more=<a aria-label="Open menu" className="burger" href={href('More')}><Menu/></a>
  const nav=links.map((link,i)=>{
    const Icon=icons[i]
-   return <a key={link} href={href(link)} aria-current={page===link?'page':undefined}><Icon/>{link}</a>
+   return <a key={link} href={link==='Schedule'?'/schedule':href(link)} aria-current={page===link?'page':undefined}><Icon/>{link}</a>
  })
- const schedule=(all:boolean)=>fixtures.map(([day,place,side,tee,num],i)=>
-   !all && i<=week?null:<a className="row fixture" key={day} href={href('Home',i)}>
+ const upcoming=()=>fixtures.map(([day,place,side,tee,num],i)=>
+   i<=week?null:<a className="row fixture" key={day} href={href('Home',i)}>
     <span><CalendarDays/>{day}</span><span><MapPin/>{place} · {side}</span><span><Users/>Team {num}</span><span><Clock3/>{tee}</span><ChevronRight/>
    </a>)
  function item(label:string,Icon=ChevronRight){
@@ -74,13 +70,13 @@ function App(){
  <a href={href('Standings')}>Team rank<b>3rd</b></a></div>
  <section><h2>League news</h2>{item('Opening night details',Megaphone)}{item('Substitutes needed',Users)}</section>
  </aside></div>
- {week<2&&<section className="upcoming"><h2>Upcoming matches</h2>{schedule(false)}</section>}
+ {week<fixtures.length-1&&<section className="upcoming"><h2>Upcoming matches</h2>{upcoming()}</section>}
  <a className="preview" href={href('More')}>Sample data · Change preview scenario</a>
  </>:<div className="page">
  <a className="crumb" href={href('Home')}>← Dashboard</a>
  <div className="welcome"><h1>{page}</h1></div>
  <section>
- {page==='Schedule'&&<><p>Select a week to preview its matchup.</p>{schedule(true)}</>}
+ {page==='Schedule'&&<Schedule states={states}/>}
  {page==='More'&&<>{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}<h3>Preview scenario · {date}</h3>{modes.map((name,i)=><button className="row" key={name} onClick={()=>setMode(i)}>{name}{i===mode?' ✓':''}</button>)}</>}
  {page==='Handicap simulator'&&<><p>Current handicap <b>9.12</b> · Playing 9</p><p>Last eight scores<br/>{history.join(' · ')}</p>
  <label>Next round <b>{shot}</b><input type="range" min="27" max="90" value={shot} onChange={e=>simulate(+e.target.value)}/></label>
@@ -101,4 +97,5 @@ function App(){
  </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
+
 
