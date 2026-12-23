@@ -1,6 +1,8 @@
+import {Weekly} from './Weekly'
+import {Account,useMe} from './Account'
 import React, {useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House, CalendarDays, Trophy, Ellipsis, MapPin, Clock3, Users, Megaphone, ChevronRight, Menu, CloudLightning} from 'lucide-react'
+import {ChartColumn, House, CalendarDays, Trophy, Ellipsis, MapPin, Clock3, Users, Megaphone, ChevronRight, Menu, CloudLightning} from 'lucide-react'
 import './style.css'
 import Scores from './Scores'
 import {useGame,playing} from './Shared'
@@ -13,13 +15,14 @@ function handicap(scores:number[]){
   const sorted = [...scores].sort((a,b)=>a-b)
   return ((sorted.slice(1,-1).reduce((a,b)=>a+b)/6-36)*.96).toFixed(2)
 }
-const links = ['Home','Schedule','Standings','Teams','More']
-const icons = [House,CalendarDays,Trophy,Users,Ellipsis]
+const links = ['Home','Schedule','Results','Standings','More']
+const icons = [House,CalendarDays,ChartColumn,Trophy,Ellipsis]
 const ranks = [2,5,7,1,9,8,4,6,3,10,11,12]
 
 import pages from './pages.json'
 const routes:Record<string,string>=pages
 function App(){
+ const me=useMe()
  const page=Object.keys(routes).find(name=>routes[name]===location.pathname)||'Home'
  document.title=page+' | White Tee League'
  const index=Number(new URLSearchParams(location.search).get('week'))-1
@@ -56,7 +59,7 @@ function App(){
  return <>
  <header><div className="wrap bar">
  <a className="brand" href={href("Home")}><img src="/shield.svg" alt=""/><span><small>American Family</small>White Tee League</span></a>
- <nav>{nav}</nav><a className="avatar" aria-label="Preview settings" href={href('More')}>SC</a>{more}
+ <nav>{nav}</nav><a className="signLink" href={me?"/account":"/login"}>{me?"Account":"Sign in"}</a>{more}
  </div></header>
  <main className="wrap">
  {page==="Home"?<>
@@ -82,7 +85,7 @@ function App(){
  <div className="welcome"><h1>{page}</h1></div>
  <section>
  {page==='Schedule'&&<Schedule states={states}/>}
- {page==='More'&&<>{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}<h3>Preview scenario · {date}</h3>{modes.map((name,i)=><button className="row" key={name} onClick={()=>setMode(i)}>{name}{i===mode?' ✓':''}</button>)}</>}
+ {page==='More'&&<>{item(me?'My account':'Sign in',Users)}{item('Register',Users)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}<h3>Preview scenario · {date}</h3>{modes.map((name,i)=><button className="row" key={name} onClick={()=>setMode(i)}>{name}{i===mode?' ✓':''}</button>)}</>}
  {page==='Handicap simulator'&&<><p>Current handicap <b>9.12</b> · Playing 9</p><p>Last eight scores<br/>{history.join(' · ')}</p>
  <label>Next round <b>{shot}</b><input type="range" min="27" max="90" value={shot} onChange={e=>simulate(+e.target.value)}/></label>
  <h3 aria-live="polite">Projected handicap {handicap([...history.slice(1),shot])}</h3>
@@ -92,10 +95,8 @@ function App(){
  {page==='Matchup'&&<Matchup m={selected!} w={week} date={date} mode={mode}/>}
  {page==='Enter scores'&&<Scores m={new URLSearchParams(location.search).has('match')?selected:personal} w={week} mode={mode} date={date}/>}
  {page==='Opening night details'&&<p>Meet at the Door Creek clubhouse 20 minutes before your May 10 tee time. Bring your team roster.</p>}
- {['Substitutes needed','Find a sub opportunity'].includes(page)&&<><p>Team 2 needs a golfer at {course} on {date} at {time}.</p>{mode===1?<a className="primary" href={href('Interest noted')}>Preview volunteering</a>:<p>Only available golfers can volunteer.</p>}</>}
- {page==='Interest noted'&&<p>You would be listed as available for Team 2. No assignment was made.</p>}
- {page==='Request a substitute'&&<><p>Request coverage for Team 7 at {course} on {date}, {time}. Players from Team {team} and golfers already playing are excluded.</p><a className="primary" href={href('Request preview')}>Preview email</a></>}
- {page==='Request preview'&&<p>Can you play for Scott on Team 7 against Team {team}? Meet at {course}, {nine} nine, {date} at {time}.</p>}
+ {['Register','Sign in','Reset password','My account'].includes(page)&&<Account me={me} page={page}/>}
+ {['Results','Substitutes needed','Find a sub opportunity','Request a substitute','Request preview','Interest noted'].includes(page)&&<Weekly page={page} w={week}/>}
  <footer>Demo only · No emails or official results are sent.</footer>
  </section></div>}
  </main></>

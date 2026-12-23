@@ -47,6 +47,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
   {mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Enter scores &amp; subs</a>}
  <button className="primary" onClick={()=>window.print()}><Printer/> Print score sheet</button></div>
  {mode===3&&<div role="alert">Canceled due to weather</div>}
+ <p className="screenOnly"><a href={"/substitutes/request?week="+(w+1)+"&team="+m.a}>Request a substitute →</a></p>
  <div className="duels">{groups.map(({left,right,time},i)=><article key={i}>
  <small>Match {i+1} · {time}</small>
  <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>Team {teams[j]} · Flight {p.flight}</small><b>{p.name}{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small></div>)}</div>
@@ -70,6 +71,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  })}</div>
  </div>
 }
+
 
 
 

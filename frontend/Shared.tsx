@@ -41,27 +41,6 @@ export function playing(m:Match,w:number,game:Game){
   return {...pair,left:a||pair.left,right:b||pair.right}
  })
 }
-export function Login({refresh}:{refresh:()=>void}){
- const [register,toggle]=useState(false)
- const [message,note]=useState('')
- const [pending,wait]=useState(false)
- return <form className="account" onSubmit={async e=>{
-  e.preventDefault()
-  const values=Object.fromEntries(new FormData(e.currentTarget))
-  wait(true)
-  try{await send('/api/account/'+(register?'register':'login'),values);refresh()}
-  catch(e){note((e as Error).message)}finally{wait(false)}
- }}>
- <h2>{register?'Create scorer account':'Sign in to score'}</h2>
- <p>Use a separate account for each person. Other scorers see your username in the activity log. All registered testers can edit sample matches.</p>
- <label>Username<input name="username" required autoComplete="username" pattern="[A-Za-z0-9_.\-]{3,32}" minLength={3} maxLength={32}/></label>
- <small>3–32 letters, numbers, periods, underscores or hyphens</small>
- <label>Password · 12 or more characters<input name="password" required type="password" autoComplete={register?'new-password':'current-password'} minLength={12} maxLength={128}/></label>
- {message&&<p role="alert">{message}</p>}
- <button disabled={pending} className="primary">{register?'Create account':'Sign in'}</button>
- <button type="button" onClick={()=>{toggle(!register);note('')}}>{register?'Already registered? Sign in':'New scorer? Create account'}</button>
- </form>
-}
 export function changes(before:Entry|null,after:Entry,offset:number,names:string[]){
  const notes:string[]=[]
  function add(field:string,old:string|undefined,value:string){
@@ -89,3 +68,4 @@ export function Audit({game,w,m}:{game:Game,w:number,m:Match}){
  {changes(e.before_state,e.after_state,m.nine==='Front'?0:9,[p.left.name,p.right.name]).map((s,i)=><div key={i}>{s}</div>)}</div>
  })}</details>
 }
+

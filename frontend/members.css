@@ -1,0 +1,50 @@
+.account a,.gate a,.coverage a,.weekbar a{display:inline-flex;align-items:center;color:#09558b}
+.account a.primary,.gate a.primary,.coverage a.primary{display:block;color:white;font-size:19px}
+.page:has(.account,.gate){max-width:570px}
+.account input,.account select,.account textarea,.weekbar select,.tools select{width:100%;border:1px solid #90aac1;border-radius:9px;background:white;color:#092451;min-height:48px;padding:10px;font:inherit}
+.account textarea{min-height:90px}
+.account label{font-weight:600}
+.account summary{cursor:pointer;font-weight:700;padding:16px 0}
+.account .memberBanner{height:135px;border-radius:14px;font-size:23px;padding:15px}
+.gate code{display:block;padding:18px;background:#e7f3ff;overflow-wrap:anywhere;margin-bottom:20px}
+.signLink{white-space:nowrap;font-size:16px;display:flex;align-items:center;color:#115486}
+.weekbar,.tools,.metrics{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.weekbar label{display:flex;align-items:center;gap:9px}
+.results .methods{max-width:480px}
+.metrics{background:#092451;color:white;border-radius:12px;padding:18px;text-align:center}
+.metrics span{flex:1}
+.metrics b{display:block;font-size:28px}
+.tools input{flex:2;min-width:0}
+.tools select{flex:1;min-width:0}
+.scoreRow{display:grid;grid-template-columns:minmax(0,3fr) repeat(4,1fr);text-align:center;align-items:center;padding:13px 8px;border-bottom:1px solid #dae5ef;font-variant-numeric:tabular-nums}
+.scoreRow span:first-child{text-align:left}
+.scoreRow b{font-size:21px}
+.scoreRow small{display:block;color:#526882;font-weight:400}
+a.scoreRow:hover{background:#e9f4ff}
+.titleRow{position:sticky;top:0;background:#e7f2fe;margin-top:16px;font-weight:700;z-index:1}
+.page:has(.results) section{overflow:visible}
+.coverage article{border:1px solid #bcd2eb;border-radius:14px;padding:18px;margin:12px auto;overflow-wrap:anywhere}
+.coverage article>b{font-size:21px}
+.coverage small{display:block;margin:12px 0}
+@media(min-width:821px) and (max-width:1120px){nav{gap:13px;font-size:15px}.brand{font-size:20px}.brand img{width:40px}.brand small{font-size:10px}}
+@media(max-width:820px){
+ nav a:nth-child(4){display:block}
+ nav a{width:20%;font-size:12px}
+ .bar{gap:4px}
+ .brand{font-size:clamp(14px,4.5vw,20px);gap:6px}
+ .brand small{font-size:9px;letter-spacing:1.4px}
+ .brand img{width:36px}
+ .signLink{font-size:14px}
+ .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .tools input{grid-column:1/-1}
+ .weekbar{gap:6px;font-size:14px}
+ .weekbar label{display:block}
+ .weekbar select{padding:5px;font-size:16px}
+ .metrics{padding:13px 2px;gap:0;font-size:14px}
+ .metrics b{font-size:21px}
+ .page:has(.results) section{padding:10px}
+ .scoreRow{padding:12px 0;font-size:15px;grid-template-columns:minmax(0,2.8fr) 1fr 1.2fr 1fr .8fr}
+ .scoreRow b{font-size:17px}
+ .titleRow{font-size:13px}
+ .weekbar a{white-space:nowrap}
+}

@@ -1,15 +1,16 @@
+import {Gate} from './Account'
 import React,{useState} from 'react'
 import {cards,lineup,allocation,strokesOn,type Match} from './Matchup'
 import './scores.css'
 
 type Pair=ReturnType<typeof lineup>[number]
 export type Draft={detail:boolean,gross:string[],points:string[],holes:string[][]}
-const blank=():Draft=>({detail:false,gross:['',''],points:['',''],holes:Array.from({length:9},()=>['',''])})
+export const blank=():Draft=>({detail:false,gross:['',''],points:['',''],holes:Array.from({length:9},()=>['',''])})
 const valid=(x:string,min:number,max:number)=>/^\d{1,2}$/.test(x)&&+x>=min&&+x<=max
 const award=(a:number,b:number)=>a<b?2:a>b?0:1
 const sum=(v:number[])=>v.reduce((a,b)=>a+b,0)
 
-function result(d:Draft,p:Pair,ranks:number[]){
+export function result(d:Draft,p:Pair,ranks:number[]){
  const diff=p.left.hcp-p.right.hcp
  const holes=d.holes.map(([a,b],i)=>{
    const relief=strokesOn(ranks,ranks[i],Math.abs(diff))
@@ -32,17 +33,17 @@ function result(d:Draft,p:Pair,ranks:number[]){
  const total=bonus!==null&&points.every(x=>valid(x,0,18))&&+points[0]+ +points[1]===18?+points[0]+bonus:null
  return {holes,gross,points,net,bonus,total}
 }
-import {useGame,playing,send,endpoint,Login,Audit,type Game,type Entry} from './Shared'
+import {useGame,playing,send,endpoint,Audit,type Game,type Entry} from './Shared'
 export default function Scores({m,w,mode,date}:{m?:Match,w:number,mode:number,date:string}){
  const {game,offline,refresh}=useGame(w,m)
  if(!m)return <a href="/schedule">Select a scheduled match</a>
  const back='/matchup?week='+(w+1)+'&match='+m.a
  if(mode===3)return <p>Play canceled. <a href={back}>View matchup</a></p>
  if(!game)return <p>{offline?'Reconnecting…':'Loading scores…'}</p>
- if(!game.username)return <Login refresh={refresh}/>
+ if(!game.username)return <Gate/>
  return <Editor key={game.username} game={game} offline={offline} refresh={refresh} m={m} w={w} date={date} back={back}/>
 }
-function started(d?:Draft|null){
+export function started(d?:Draft|null){
  return d&&[...d.gross,...d.points,...d.holes.flat()].some(Boolean)
 }
 function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:string,back:string,game:Game,offline:boolean,refresh:()=>Promise<void>}){
@@ -96,7 +97,7 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  <p role="status">{offline?'Connection lost. Retrying…':message||'Shared preview · Save each pair to sync with other phones.'}</p>
  <Audit game={game} m={m} w={w}/>
  <p>Enter both gross scores and either golfer’s hole points. Or score all nine holes for that pair. Each method keeps its own entries. Only the selected method counts.</p>
- <fieldset disabled={busy!==-1}>
+ <a href={"/results?week="+(w+1)}>View weekly results →</a><fieldset disabled={busy!==-1}>
  {groups.map((pair,i)=>{
  const changed=pairs[i].version!==game.pairs[i].version
  const swapping=pairs[i].subs.some((v,j)=>v!==game.pairs[i].subs[j])
@@ -163,5 +164,6 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  </fieldset><a href={back}>Return to matchup</a>
  </div>
 }
+
 
 

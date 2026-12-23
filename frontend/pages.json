@@ -1,4 +1,5 @@
 {
+  "Sign in":"/login","Register":"/register","Reset password":"/recover","My account":"/account","Results":"/results",
   "Matchup": "/matchup", "Home": "/",
   "Schedule": "/schedule",
   "Standings": "/standings",
@@ -13,3 +14,4 @@
   "Request a substitute": "/substitutes/request",
   "Request preview": "/substitutes/preview"
 }
+
