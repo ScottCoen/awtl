@@ -27,8 +27,11 @@ export function allocation(rank:number[],offset:number,left:Player,right:Player)
  return count?recipient.name+' gets '+count+(count===1?' stroke':' strokes')+' · '+(holes.length===1?'Hole ':'Holes ')+holes.map(h=>h.hole+(h.n>1?' (×'+h.n+')':'')).join(', '):'Even match · No strokes'
 }
 export function Teams({w,mode}:{w:number,mode:number}){
+ const [dir,set]=React.useState<any>()
+ React.useEffect(()=>{fetch('/api/directory/'+(w+1)).then(r=>r.json()).then(set)},[w])
+ if(!dir)return <p>Loading rosters…</p>
  return <><p>Week {w+1} · 12 teams · 60 sample golfers</p><div className="rosters">{names.map((_,i)=><article key={i}><h2>Team {i+1}</h2>
- {roster(i+1,w,mode).map(p=><div key={p.name}><b>{p.flight}</b><span>{p.name}{p.captain?' (C)':''}{p.off?' · Off':''}</span> HCP {p.hcp}</div>)}</article>)}</div></>
+ {roster(i+1,w,mode).map(p=><div key={p.name}><b>{p.flight}</b><span>{p.name}{dir.leaders[p.name]?' · '+dir.leaders[p.name]:''}{dir.pool.some(x=>x.name===p.name)?' · Off':''}</span> HCP {p.hcp}</div>)}</article>)}</div></>
 }
 export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:number}){
  const {game,offline}=useGame(w,m)
@@ -38,7 +41,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  const ranks=nine(card.rank)
  if(!game)return <p>{offline?"Reconnecting…":"Loading lineup…"}</p>
  const groups=playing(m,w,game)
- const base=lineup(m,w,0)
+ const base=game.groups
  const teams=[m.a,m.b]
  return <div className="matchday">
  <div className="matchhead"><div><b>White Tee League · Week {w+1} · {date}, 2027</b>
@@ -52,7 +55,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  <small>Match {i+1} · {time}</small>
  <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>Team {teams[j]} · Flight {p.flight}</small><b>{p.name}{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small></div>)}</div>
  <strong>{allocation(ranks,offset,left,right)}</strong></article>)}</div>
- <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}>Team {n} · {roster(n,w,0).find(p=>p.off)?.name}</p>)}</div>
+ <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}>Team {n} · {game.pool.find(p=>p.team===n)?.name}</p>)}</div>
  <div className="holegrid">{[ ['Hole',...ranks.map((_,i)=>offset+i+1)],['Par',...nine(card.par)],['HCP',...ranks],['Yards',...nine(card.yards)] ].flatMap(row=>row.map((x,i)=><span key={row[0]+'-'+i}>{x}</span>))}</div>
  <p className="screenOnly">Players are paired by handicap. Strokes go to the higher playing handicap, starting at the lowest hole HCP on this nine. <a href={card.source}>View scorecard ↗</a></p>
  <small>Sample lineups · {offset?'Holes 10–18':'Holes 1–9'} · {m.course==='Door Creek'?'Provisional Door Creek rankings — verify with club':'The Bridges club scorecard, 2016'}</small>
@@ -60,9 +63,9 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  const side=n===m.a?'left':'right'
  const list=roster(n,w,0).map(p=>{
  const idx=base.findIndex(g=>g[side].name===p.name)
- return idx<0||!game.pairs[idx].subs[n===m.a?0:1]?p:{...groups[idx][side],off:false,captain:p.captain,flight:'Sub'}
+ return idx<0?{...p,off:true}:!game.pairs[idx].subs[n===m.a?0:1]?{...p,off:false}:{...groups[idx][side],off:false,captain:p.captain,flight:'Sub'}
  })
- return <article key={n}><h3>Team {n} · Captain {roster(n,w,0).find(p=>p.captain)?.name}</h3>
+ return <article key={n}><h3>Team {n} · Captain {roster(n,w,0).find(p=>game.leaders[p.name]==='Captain')?.name||'Unassigned'}</h3>
  <table><thead><tr>{['Golfer','Gross','HCP','Net','Hole pts','Match pts','Full HCP'].map(x=><th key={x}>{x}</th>)}</tr></thead>
  <tbody>{list.map(p=><tr key={p.name}><td>{p.flight} · {p.name}{p.off?' (off)':''}</td><td/><td>{p.hcp}</td><td/><td/><td/><td>{p.full.toFixed(2)}</td></tr>)}
  <tr><td>Substitute</td><td/><td/><td/><td/><td/><td/></tr>

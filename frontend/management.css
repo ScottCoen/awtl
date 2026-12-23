@@ -1,0 +1,18 @@
+.management{max-width:760px;margin:auto}
+.management .methods{grid-template-columns:repeat(3,1fr)}
+.management details,.management form{padding:14px 0;border-bottom:1px solid #d4e1ee}
+.management summary{cursor:pointer;padding:10px 0;font-weight:650;overflow-wrap:anywhere}
+.management summary small{display:block;font-weight:400;margin:6px 0 0 16px}
+.management label{display:block;margin-bottom:14px}
+.management select,.dashboardWeek{background:white;color:#0a244e;font:inherit;padding:10px;border:1px solid #91a8c3;border-radius:9px;min-height:46px}
+.management select{width:100%}
+.management .enabled{display:flex;align-items:center;gap:10px}
+.management .enabled input{width:22px}
+.management .primary{font-size:18px;margin:8px 0}
+.management pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.management .feedback{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);width:min(90%,540px);padding:12px;background:#082754;color:white;border-radius:10px;z-index:4;pointer-events:none}
+.memberLinks{display:flex;gap:16px;align-items:center;margin:6px 0 18px;flex-wrap:wrap}
+.memberLinks a{background:#0b396b;color:white;padding:10px 15px;border-radius:10px}
+.welcome h1{overflow-wrap:anywhere}
+.dashboardWeek{font-size:16px}
+@media(max-width:480px){.management{font-size:15px}.welcome h1{font-size:25px}.management select{font-size:16px}}

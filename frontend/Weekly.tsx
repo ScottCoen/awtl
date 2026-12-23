@@ -8,7 +8,7 @@ import './members.css'
 
 type Slot={matchup:number,pair:number,side:number}
 type Opening=Slot & {id:number,status:string,author:string,note:string,substitute:string}
-type WeekData={games:Record<number,Game>,board:Opening[],username:string,golfer:string}
+type WeekData={role:string,team:number|null,games:Record<number,Game>,board:Opening[],username:string,golfer:string}
 type Props={w:number,data:WeekData}
 export function Weekly({page,w}:{page:string,w:number}){
  const [data,set]=useState<WeekData>()
@@ -85,13 +85,13 @@ function Board({w,data,request}:Props & {request:boolean}){
  const [busy,wait]=useState(false)
  const base='/api/week/'+(w+1), back='/substitutes?week='+(w+1)
  const params=new URLSearchParams(location.search)
- const [team,choose]=useState(Number(params.get('team'))||7)
+ const [team,choose]=useState(data.role==='Admin'?Number(params.get('team'))||data.team||1:data.team||1)
  const matches=weeks[w].matches
  const m=matches.find(m=>m.a===team||m.b===team)||matches[0]
  const side=Number(m.b===team)
  const status=(s:Slot)=>{
  const match=matches.find(m=>m.a===s.matchup)!
- const pair=lineup(match,w,0)[s.pair]
+ const pair=data.games[match.a].groups[s.pair]
  const golfer=s.side?pair.right:pair.left
  return {golfer,match,team:s.side?match.b:match.a,time:pair.time}
  }
@@ -99,18 +99,19 @@ function Board({w,data,request}:Props & {request:boolean}){
  wait(true);set('')
  try{await send(base+path,body);location.assign(back)}catch(e){set((e as Error).message);wait(false)}
  }
- const slots=lineup(m,w,0).flatMap((p,i)=>{
+ const slots=data.games[m.a].groups.flatMap((p,i)=>{
  const current=data.games[m.a].pairs[i]
+ if(!data.games[m.a].rights.manage[side]&&data.golfer!==(side?p.right:p.left).name)return []
  if(started(current.draft)||current.subs[side]||data.board.some(r=>r.status==='Open'&&r.matchup===m.a&&r.pair===i&&r.side===side))return []
  return [{i,p:side?p.right:p.left,time:p.time}]
  })
  if(request)return <form className="account" onSubmit={e=>{
  e.preventDefault()
  const v=new FormData(e.currentTarget)
- post('/open',{matchup:m.a,pair:Number(v.get('pair')),side,note:v.get('note')})
+ post('/open',{player:slots.find(s=>s.i===Number(v.get('pair')))?.p.name,matchup:m.a,pair:Number(v.get('pair')),side,note:v.get('note')})
  }}>
- <p>Post on behalf of a scheduled golfer before their pair starts scoring.</p>
- <label>Team<select value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
+ <p>Request coverage before scoring starts.</p>
+ <label>Team<select disabled={data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
  <p>{m.course} · {m.nine} nine · vs Team {side?m.a:m.b}</p>
  {slots.length?<><label>Golfer needing coverage<select name="pair" key={team}>{slots.map(s=><option key={s.i} value={s.i}>{s.p.name} · {s.time}</option>)}</select></label>
  <label>Note (optional)<textarea name="note" maxLength={240}/></label>
@@ -120,7 +121,7 @@ function Board({w,data,request}:Props & {request:boolean}){
  const open=data.board.filter(s=>s.status==='Open')
  return <div className="coverage">
  <a className="primary" href={'/substitutes/request?week='+(w+1)}>Request a substitute</a>
- <p>Claim as <a href={'/account'+returnLink}>{data.golfer||'Choose your sample golfer'} ↗</a></p>
+ <p>Claim as <a href={'/account'}>{data.golfer||'Awaiting golfer link'} ↗</a></p>
  {message&&<p role="alert">{message}</p>}
  <h3>Open requests · {open.length}</h3>
  {!open.length&&<p>No open requests for {weeks[w].date}.</p>}
@@ -130,7 +131,7 @@ function Board({w,data,request}:Props & {request:boolean}){
  const text='Can you cover for '+info.golfer.name+' on '+weeks[w].date+' at '+info.time+'? '+match.course+', '+match.nine+' nine. '+s.note+' '+location.origin+back
  return <article key={s.id}><b>Team {info.team} · {info.golfer.name}</b>
  <p>{match.course} · {match.nine} nine · {info.time}</p><p>{s.note}</p><small>Posted by {s.author}</small>
- {s.author===data.username?<div className="identity"><a href={'mailto:?subject=White%20Tee%20substitute&body='+encodeURIComponent(text)}>Draft email</a>
+ {s.author===data.username||data.games[s.matchup].rights.manage[s.side]?<div className="identity"><a href={'mailto:?subject=White%20Tee%20substitute&body='+encodeURIComponent(text)}>Draft email</a>
  <button disabled={busy} onClick={()=>post('/requests/'+s.id+'/cancel',{})}>Cancel request</button></div>:
  eligible?<button className="primary" disabled={busy} onClick={()=>post('/requests/'+s.id+'/claim',{})}>Claim as {data.golfer}</button>:<p>Only available off-week golfers from another matchup can claim this spot.</p>}
  </article>})}

@@ -47,11 +47,11 @@ export function started(d?:Draft|null){
  return d&&[...d.gross,...d.points,...d.holes.flat()].some(Boolean)
 }
 function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:string,back:string,game:Game,offline:boolean,refresh:()=>Promise<void>}){
- const original=lineup(m,w,0)
+ const original=game.groups
  const offset=m.nine==='Front'?0:9
  const course=cards[m.course]
  const ranks=course.rank.slice(offset,offset+9)
- const storage='working:'+game.username+endpoint(w,m)
+ const storage='working:'+game.username+endpoint(w,m)+original.map(g=>g.left.name+g.right.name).join()
  const [edits,set]=useState<Record<number,Entry>>(()=>JSON.parse(sessionStorage.getItem(storage)||'{}'))
  const [busy,wait]=useState(-1)
  const [message,note]=useState('')
@@ -76,7 +76,7 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  async function commit(i:number){
    wait(i);note('')
    try{
-    await send(endpoint(w,m)+'/'+i,{...pairs[i],draft:drafts[i],username:game.username},'PUT')
+    await send(endpoint(w,m)+'/'+i,{...pairs[i],draft:drafts[i],players:[original[i].left.name,original[i].right.name],username:game.username},'PUT')
     await refresh()
     stage(i)
     note('Match '+(i+1)+' saved.')
@@ -103,6 +103,7 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  const swapping=pairs[i].subs.some((v,j)=>v!==game.pairs[i].subs[j])
  const last=game.history.find(e=>e.pair===i)
  const d=drafts[i],r=results[i],players=[pair.left,pair.right]
+ if(!game.rights.score[i])return <article key={i}>Match {i+1} · {pair.left.name} vs {pair.right.name}<small>Read only</small></article>
  const change=(patch:Partial<Draft>)=>update(i,{...d,...patch})
  function quick(j:number,field:'gross'|'points',v:string){
    const next=[...d[field]]
@@ -112,18 +113,18 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  }
  return <article key={i}>
  <div className="stripe">Match {i+1} · {pair.time}<b>{r.total===null?'Incomplete':r.total+' – '+(20-r.total)+' pts'}</b></div>
- <details className="swap"><summary>Change player / substitute</summary>
+ {game.rights.manage.some(Boolean)&&<details className="swap"><summary>Change player / substitute</summary>
  {started(d)||started(game.pairs[i].draft)?<p>Players lock after score entry. Clear both scoring methods and save before changing players.</p>:<>
  <small>Choose an available off-week golfer from another matchup. Save the lineup before scoring.</small>
  {[original[i].left,original[i].right].map((p,j)=><label key={j}>Team {j?m.b:m.a}
- <select value={pairs[i].subs[j]} onChange={e=>{
+ <select disabled={!game.rights.manage[j]} value={pairs[i].subs[j]} onChange={e=>{
  const subs=[...pairs[i].subs];subs[j]=e.target.value
  stage(i,{...pairs[i],subs})
  }}>
  <option value="">{p.name} · Original</option>
  {game.pool.filter(sub=>sub.name===pairs[i].subs[j]||sub.name===game.pairs[i].subs[j]||game.available.some(a=>a.name===sub.name)&&!pairs.some(p=>p.subs.includes(sub.name))).map(sub=><option value={sub.name} key={sub.name}>{sub.name} · HCP {sub.hcp} · Team {sub.team}</option>)}
  </select></label>)}</>}
- </details>
+ </details>}
  {pairs[i].subs.map((name,j)=>name&&<small key={j}>{name} replaces {j?original[i].right.name:original[i].left.name}</small>)}
  {changed&&<p role="alert">A newer version is saved. Your edits are still shown. Check scoring activity, then load the saved version to re-enter any missing changes.</p>}
  <fieldset disabled={swapping||changed}>

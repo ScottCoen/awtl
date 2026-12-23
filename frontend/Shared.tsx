@@ -5,7 +5,7 @@ import type {Draft} from './Scores'
 export type Entry={version:number,subs:string[],draft:Draft|null}
 type Sub=Player & {team:number}
 type Event={id:number,pair:number,recorded:string,username:string,before_state:Entry|null,after_state:Entry}
-export type Game={username:string|null,pairs:Entry[],pool:Sub[],available:Sub[],history:Event[]}
+export type Game={groups:ReturnType<typeof lineup>,leaders:Record<string,string>,rights:{score:boolean[],manage:boolean[]},username:string|null,pairs:Entry[],pool:Sub[],available:Sub[],history:Event[]}
 export async function send(url:string,body:unknown,method='POST'){
  const response=await fetch(url,{method,headers:{'Content-Type':'application/json','X-League':'1'},body:JSON.stringify(body)})
  const data=await response.json()
@@ -36,7 +36,7 @@ export function useGame(w:number,m?:Match){
  return {game,refresh,offline}
 }
 export function playing(m:Match,w:number,game:Game){
- return lineup(m,w,0).map((pair,i)=>{
+ return game.groups.map((pair,i)=>{
   const [a,b]=game.pairs[i].subs.map(name=>game.pool.find(p=>p.name===name))
   return {...pair,left:a||pair.left,right:b||pair.right}
  })
@@ -59,7 +59,7 @@ export function changes(before:Entry|null,after:Entry,offset:number,names:string
  return notes
 }
 export function Audit({game,w,m}:{game:Game,w:number,m:Match}){
- const original=lineup(m,w,0)
+ const original=game.groups
  return <details className="activity"><summary>Scoring activity ({game.history.length})</summary>
  <small>Times shown on your device · P means picked up</small>
  {game.history.map(e=>{

@@ -10,7 +10,7 @@ export const fixtures=weeks.map(({date,matches})=>{
  return [date,m.course,m.nine,m.first,m.a===7?m.b:m.a] as const
 })
 
-export default function Schedule({states}:{states:number[]}){
+export default function Schedule({states,myTeam}:{states:number[],myTeam?:number|null}){
  const params=new URLSearchParams(location.search)
  const selected=teams.find(n=>n===Number(params.get('team')))||0
  const week=weeks.findIndex((_,i)=>i+1===Number(params.get('week')))+1
@@ -28,9 +28,9 @@ export default function Schedule({states}:{states:number[]}){
     </select></label>
     <label>Team<select value={selected} onChange={e=>location.assign(url(week,+e.target.value))}>
      <option value={0}>All teams</option>
-     {teams.map(n=><option key={n} value={n}>Team {n}{n===7?' (mine)':''}</option>)}
+     {teams.map(n=><option key={n} value={n}>Team {n}{n===myTeam?' (mine)':''}</option>)}
     </select></label>
-    <a href={url(week,selected===7?0:7)}>{selected===7?'Show all teams':'My team'}</a>
+    {myTeam&&<a href={url(week,selected===myTeam?0:myTeam)}>{selected===myTeam?'Show all teams':'My team'}</a>}
     {(week||selected)?<a href="/schedule">Reset filters</a>:null}
    </div>
    <small>Sample schedule · {teams.length} teams · {weeks.length} weeks</small>
@@ -43,7 +43,7 @@ export default function Schedule({states}:{states:number[]}){
        {canceled&&<div role="alert">Weather cancellation · No play this week</div>}
        <div className="pair labels"><span>Matchup</span><span>Course</span><span>Tee times</span></div>
        {rows.map(({a,b,course,nine,first,second})=>{
-         const mine=a===7||b===7
+         const mine=a===myTeam||b===myTeam
          const content=<><strong>Team {a} <small>vs</small> Team {b}{mine&&<em>My team</em>}</strong>
            <span>{course} · {nine} nine</span><span>{first} &amp; {second}</span></>
          return <a className={mine?'pair own':'pair'} key={a} href={'/matchup?week='+(i+1)+'&match='+a}>{content}<ChevronRight/></a>

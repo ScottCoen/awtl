@@ -1,6 +1,6 @@
 {
   "Sign in":"/login","Register":"/register","Reset password":"/recover","My account":"/account","Results":"/results",
-  "Matchup": "/matchup", "Home": "/",
+  "Matchup": "/matchup", "Manage":"/admin","Home": "/",
   "Schedule": "/schedule",
   "Standings": "/standings",
   "Teams": "/teams",

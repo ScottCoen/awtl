@@ -1,3 +1,5 @@
+import {Management} from './Management'
+import {Dashboard,ranks} from './Dashboard'
 import {Weekly} from './Weekly'
 import {Account,useMe} from './Account'
 import React, {useState} from 'react'
@@ -9,7 +11,7 @@ import {useGame,playing} from './Shared'
 
 import {Matchup,Teams,lineup} from './Matchup'
 import Schedule, {fixtures,weeks} from './Schedule'
-const modes = ['Playing','Sitting out','Need a substitute','Weather cancellation']
+
 const history = [48,45,52,44,46,41,47,43]
 function handicap(scores:number[]){
   const sorted = [...scores].sort((a,b)=>a-b)
@@ -17,7 +19,7 @@ function handicap(scores:number[]){
 }
 const links = ['Home','Schedule','Results','Standings','More']
 const icons = [House,CalendarDays,ChartColumn,Trophy,Ellipsis]
-const ranks = [2,5,7,1,9,8,4,6,3,10,11,12]
+
 
 import pages from './pages.json'
 const routes:Record<string,string>=pages
@@ -28,69 +30,41 @@ function App(){
  const index=Number(new URLSearchParams(location.search).get('week'))-1
  const week=fixtures[index]?index:0
  const href=(name:string,i=week)=>routes[name]+(i?'?week='+(i+1):'')
- const states=JSON.parse(sessionStorage.getItem('wtl-modes')||'[0,0,0]')
+ const states=[0,0,0]
 
  const [shot,simulate]=useState(45)
 
- const [date,course,nine,time,team]=fixtures[week]
+ const {date}=weeks[week]
  const mode=states[week]
  const selected=weeks[week].matches.find(m=>m.a===Number(new URLSearchParams(location.search).get('match')))
- const personal=weeks[week].matches.find(m=>m.a===7)!
- const {game:home}=useGame(week,page==='Home'?personal:undefined)
- const current=home?playing(personal,week,home):lineup(personal,week,0)
- const replaced=home&&!current.some(g=>g.left.name==='Scott Lane')
- const rival=current.find(g=>g.left.name==='Scott Lane')?.right
- const diff=(rival?.hcp??9)-9
- const strokes=diff?(diff>0?'You give ':'You receive ')+Math.abs(diff)+(Math.abs(diff)===1?' stroke':' strokes'):'Even match'
- function setMode(value:number){states[week]=value;sessionStorage.setItem('wtl-modes',JSON.stringify(states));location.assign(href('Home'))}
+ const personal=weeks[week].matches.find(m=>m.a===me?.team||m.b===me?.team)
  const more=<a aria-label="Open menu" className="burger" href={href('More')}><Menu/></a>
  const nav=links.map((link,i)=>{
    const Icon=icons[i]
    return <a key={link} href={link==='Schedule'?'/schedule':href(link)} aria-current={page===link?'page':undefined}><Icon/>{link}</a>
  })
- const upcoming=()=>fixtures.map(([day,place,side,tee,num],i)=>
-   i<=week?null:<a className="row fixture" key={day} href={'/matchup?week='+(i+1)+'&match=7'}>
-    <span><CalendarDays/>{day}</span><span><MapPin/>{place} · {side}</span><span><Users/>Team {num}</span><span><Clock3/>{tee}</span><ChevronRight/>
-   </a>)
  function item(label:string,Icon=ChevronRight){
    return <a className="row" key={label} href={href(label)}><Icon/>{label}<ChevronRight/></a>
  }
- const action=mode===1?'Find a sub opportunity':mode===2?'Request a substitute':mode===3?'Schedule':'Enter scores'
+
  return <>
  <header><div className="wrap bar">
  <a className="brand" href={href("Home")}><img src="/shield.svg" alt=""/><span><small>American Family</small>White Tee League</span></a>
  <nav>{nav}</nav><a className="signLink" href={me?"/account":"/login"}>{me?"Account":"Sign in"}</a>{more}
  </div></header>
  <main className="wrap">
- {page==="Home"?<>
- <div className="welcome"><h1><span>Hello</span>, Scott</h1><a href={href('Schedule')}>Week {week+1}</a></div>
- {mode===3&&<div role="alert"><CloudLightning/> Weather cancellation · All play canceled for {date}.</div>}
- <div className="grid">
- <section className="match">
- <div className="course"><h2>{mode===1?'My week off':mode===3?'Match canceled':'My next match'}</h2>
- <span><MapPin/>{course}</span><span><CalendarDays/>Monday, {date}</span><span><Clock3/>{nine} nine · {time}</span></div>
- <div className="details"><h2><a href={'/matchup?week='+(week+1)+'&match=7'}>Team 7 vs Team {team} ›</a></h2>
- {replaced?<strong>Substitute assigned for Scott</strong>:mode===0?<><div>{rival?.name} · HCP {rival?.hcp} &nbsp; | &nbsp; You · HCP 9</div><strong>{strokes}</strong></>:<strong>{modes[mode]}</strong>}
- <a className="primary" href={href(action)}>{action}</a></div>
- </section>
- <aside><div className="stats">
- <a href={href('Handicap simulator')}>My handicap<b>{handicap(history)}</b></a>
- <a href={href('Standings')}>Team rank<b>3rd</b></a></div>
- <section><h2>League news</h2>{item('Opening night details',Megaphone)}{item('Substitutes needed',Users)}</section>
- </aside></div>
- {week<fixtures.length-1&&<section className="upcoming"><h2>Upcoming matches</h2>{upcoming()}</section>}
- <a className="preview" href={href('More')}>Sample data · Change preview scenario</a>
- </>:<div className="page">
+ {page==="Home"?<Dashboard me={me} w={week}/>:<div className="page">
  <a className="crumb" href={href('Home')}>← Dashboard</a> {page==='Matchup'&&<a className="crumb" href={href('Schedule')}> / Schedule</a>}
  <div className="welcome"><h1>{page}</h1></div>
  <section>
- {page==='Schedule'&&<Schedule states={states}/>}
- {page==='More'&&<>{item(me?'My account':'Sign in',Users)}{!me&&item('Register',Users)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}{item('Request a substitute',Users)}<h3>Preview scenario · {date}</h3>{modes.map((name,i)=><button className="row" key={name} onClick={()=>setMode(i)}>{name}{i===mode?' ✓':''}</button>)}</>}
- {page==='Handicap simulator'&&<><p>Current handicap <b>9.12</b> · Playing 9</p><p>Last eight scores<br/>{history.join(' · ')}</p>
+ {page==='Schedule'&&<Schedule states={states} myTeam={me?.team}/>}
+ {page==='Manage'&&<Management me={me}/>}
+ {page==='More'&&<>{me&&me.role!=='Member'&&item('Manage',Users)}{item(me?'My account':'Sign in',Users)}{!me&&item('Register',Users)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}{item('Request a substitute',Users)}</>}
+ {page==='Handicap simulator'&&<><p>Example history · Handicap <b>9.12</b> · Playing 9</p><p>Sample scores<br/>{history.join(' · ')}</p>
  <label>Next round <b>{shot}</b><input type="range" min="27" max="90" value={shot} onChange={e=>simulate(+e.target.value)}/></label>
  <h3 aria-live="polite">Projected handicap {handicap([...history.slice(1),shot])}</h3>
  <p>48 drops out. We remove the best and worst of the next eight, then apply 96% to the average over 36.</p></>}
- {page==='Standings'&&<table><thead><tr><th>Rank</th><th>Team</th><th>Points</th></tr></thead><tbody>{ranks.map((num,i)=><tr key={num} className={num===7?'mine':''}><td>{i+1}</td><td>Team {num}{num===7?' · You':''}</td><td>{[54,51,48,45,41,39,35,32,29,26,24,21][i]}</td></tr>)}</tbody></table>}
+ {page==='Standings'&&<table><thead><tr><th>Rank</th><th>Team</th><th>Points</th></tr></thead><tbody>{ranks.map((num,i)=><tr key={num} className={num===me?.team?'mine':''}><td>{i+1}</td><td>Team {num}{num===me?.team?' · You':''}</td><td>{[54,51,48,45,41,39,35,32,29,26,24,21][i]}</td></tr>)}</tbody></table>}
  {page==='Teams'&&<Teams w={week} mode={mode}/>}
  {page==='Matchup'&&<Matchup m={selected!} w={week} date={date} mode={mode}/>}
  {page==='Enter scores'&&<Scores m={new URLSearchParams(location.search).has('match')?selected:personal} w={week} mode={mode} date={date}/>}

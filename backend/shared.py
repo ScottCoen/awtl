@@ -1,3 +1,5 @@
+import os
+minimum=4 if os.getenv('LEAGUE_ENV')=='homelab' else 12
 import json
 import secrets
 from hashlib import sha256
@@ -43,7 +45,19 @@ CREATE TABLE IF NOT EXISTS coverage (
  created timestamptz DEFAULT now() NOT NULL, handled_by bigint REFERENCES scorers,
  substitute text
 );
-CREATE UNIQUE INDEX IF NOT EXISTS open_slot ON coverage(season,week,matchup,pair,side) WHERE status='Open'
+CREATE UNIQUE INDEX IF NOT EXISTS open_slot ON coverage(season,week,matchup,pair,side) WHERE status='Open';
+ALTER TABLE scorers ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member';
+ALTER TABLE scorers ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT true;
+ALTER TABLE scorers ADD COLUMN IF NOT EXISTS linked text;
+CREATE UNIQUE INDEX IF NOT EXISTS one_link ON scorers(linked);
+CREATE TABLE IF NOT EXISTS management_log (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, recorded timestamptz DEFAULT now(),
+ who text NOT NULL, action text NOT NULL, subject text NOT NULL, details jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rotation (
+ season text, week int, team int, golfer text NOT NULL, PRIMARY KEY(season,week,team)
+);
+
 
 """
 season = 'preview-2027'
@@ -59,8 +73,8 @@ def digest(token):
     return sha256(token.encode()).hexdigest()
 
 def actor(c, req):
-    return c.execute(text("""SELECT u.id,u.username,u.golfer FROM scorer_sessions s
-        JOIN scorers u ON u.id=s.scorer WHERE digest=:key AND expires>now()"""),
+    return c.execute(text("""SELECT u.id,u.username,u.linked AS golfer,u.role FROM scorer_sessions s
+        JOIN scorers u ON u.id=s.scorer WHERE u.enabled AND digest=:key AND expires>now()"""),
         dict(key=digest(req.cookies.get(cookie,'')))).first()
 
 def write_check(req):
@@ -70,7 +84,7 @@ def write_check(req):
 class Credentials(BaseModel):
     code: str = Field(default='',max_length=128)
     username: str = Field(pattern=r'^[a-zA-Z0-9_.-]{3,32}$')
-    password: str = Field(min_length=12,max_length=128)
+    password: str = Field(min_length=minimum,max_length=128)
 
 @router.post('/account/{action}')
 def account(action:str, body:Credentials, request:Request, response:Response):
@@ -85,14 +99,14 @@ def account(action:str, body:Credentials, request:Request, response:Response):
                 raise HTTPException(409,'Username already taken.')
         elif action=='recover':
             uid=c.scalar(text("""UPDATE scorers SET recovery=NULL,password_hash=:pw
-                WHERE username=:name AND recovery=:code RETURNING id"""),
+                WHERE enabled AND username=:name AND recovery=:code RETURNING id"""),
                 dict(name=name,pw=hasher.hash(body.password),code=digest(body.code.strip())))
             if not uid:
                 raise HTTPException(400,'Check the username and unused recovery code.')
             c.execute(text('DELETE FROM scorer_sessions WHERE scorer=:uid'),dict(uid=uid))
 
         elif action=='login':
-            row=c.execute(text('SELECT * FROM scorers WHERE username=:name'),dict(name=name)).first()
+            row=c.execute(text('SELECT * FROM scorers WHERE enabled AND username=:name'),dict(name=name)).first()
             try:
                 if not row or not hasher.verify(row.password_hash,body.password):
                     raise VerifyMismatchError()
@@ -130,10 +144,10 @@ def latest(c,w):
         FROM league_edits WHERE season=:s AND week=:w ORDER BY matchup,pair,id DESC"""),dict(s=season,w=w))
     return {(r.matchup,r.pair):dict(version=r.id,**r.after_state) for r in rows}
 
-def options(w,m,states):
+def options(w,m,states,pool):
     opponent=fixture(w,m)['b']
     used={name for state in states.values() for name in state['subs']}
-    return [p for p in schedule[w-1]['pool'] if p['team'] not in (m,opponent) and p['name'] not in used]
+    return [p for p in pool if p['team'] not in (m,opponent) and p['name'] not in used]
 
 @router.get('/games/{w}/{m}')
 def game(w:int,m:int,request:Request,response:Response):
@@ -143,6 +157,7 @@ def game(w:int,m:int,request:Request,response:Response):
         c.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'))
         user=actor(c,request)
         states=latest(c,w)
+        pool=weekly_pool(c,w)
         pairs=[states.get((m,i),dict(version=0,subs=['',''],draft=None)) for i in range(4)]
         history=[]
         if user:
@@ -154,7 +169,7 @@ def game(w:int,m:int,request:Request,response:Response):
             for p in pairs:
                 p['draft']=None
         return dict(username=user.username if user else None,pairs=pairs,history=history,
-                    pool=schedule[w-1]['pool'],available=options(w,m,states) if user else [])
+                    pool=pool,leaders=lead_map(c),groups=groups(w,m,pool),rights=rights(user,w,m,states,pool),available=options(w,m,states,pool) if user else [])
 
 class Draft(BaseModel):
     detail:StrictBool
@@ -167,6 +182,7 @@ class Change(BaseModel):
     username:str
     draft:Draft
     subs:tuple[str,str]
+    players:tuple[str,str]|None=None
 
 def validate(d):
     def good(x,lo,hi):
@@ -192,7 +208,7 @@ def edit(w:int,m:int,pair:int,body:Change,request:Request):
             raise HTTPException(401,'Sign in again before saving.')
         return apply_change(c,user,w,m,pair,body)
 
-def apply_change(c,user,w,m,pair,body):
+def apply_change(c,user,w,m,pair,body,claim=False):
 
     # Serialize weekly writes so a sub cannot be booked into two different matches.
     c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
@@ -201,11 +217,19 @@ def apply_change(c,user,w,m,pair,body):
     if current.get('version',0)!=body.version:
         raise HTTPException(409,'Another scorer changed this pair. Review the latest entry.')
     previous=current.get('subs',['',''])
+    pool=weekly_pool(c,w)
+    permission=rights(user,w,m,states,pool)
+    group=groups(w,m,pool)[pair]
+    if not claim:
+        if not permission['score'][pair] or any(n!=previous[i] and not permission['manage'][i] for i,n in enumerate(body.subs)):
+            raise HTTPException(403,'You cannot edit this pair or lineup.')
+        if body.players!=(group['left']['name'],group['right']['name']):
+            raise HTTPException(409,'The rotation changed. Reload this matchup.')
     after=body.model_dump(mode='json',include={'draft','subs'})
     if previous!=after['subs']:
         if started(current.get('draft')) or started(after['draft']):
             raise HTTPException(409,'Save an empty scorecard before changing players.')
-        allowed={p['name'] for p in options(w,m,states)}
+        allowed={p['name'] for p in options(w,m,states,pool)}
         picked=[n for n in body.subs if n]
         if len(set(picked))!=len(picked) or any(n and n!=previous[i] and n not in allowed for i,n in enumerate(body.subs)):
             raise HTTPException(409,'That substitute is unavailable. Refresh and choose another.')
@@ -233,24 +257,11 @@ def me(request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
     with db.begin() as c:
         u=actor(c,request)
-        return dict(username=u.username,golfer=u.golfer) if u else None
-
-class Profile(BaseModel):
-    golfer:str
-
-@router.post('/profile')
-def profile(body:Profile,request:Request):
-    write_check(request)
-    with db.begin() as c:
-        u=signed(c,request)
-        if body.golfer and body.golfer not in {p['name'] for p in schedule[0]['pool']} | {
-            g[k]['name'] for f in schedule[0]['matches'].values() for g in f['groups'] for k in ('left','right')}:
-            raise HTTPException(400,'Choose a sample golfer.')
-        c.execute(text('UPDATE scorers SET golfer=:g WHERE id=:id'),dict(g=body.golfer or None,id=u.id))
+        return dict(username=u.username,golfer=u.golfer,role=u.role,team=teams.get(u.golfer)) if u else None
 
 class Security(BaseModel):
     current:str=Field(max_length=128)
-    password:str|None=Field(default=None,min_length=12,max_length=128)
+    password:str|None=Field(default=None,min_length=minimum,max_length=128)
 
 @router.post('/security')
 def security(body:Security,request:Request,response:Response):
@@ -283,14 +294,16 @@ def weekly(w:int,request:Request,response:Response):
         board=c.execute(text("""SELECT r.id,r.matchup,r.pair,r.side,r.note,r.status,r.substitute,
             u.username AS author FROM coverage r JOIN scorers u ON u.id=r.owner_id
             WHERE season=:s AND week=:w ORDER BY r.id DESC"""),dict(s=season,w=w)).mappings().all()
+        pool=weekly_pool(c,w)
         games={}
         for key in schedule[w-1]['matches']:
             m=int(key)
-            games[key]=dict(pool=schedule[w-1]['pool'],available=options(w,m,states),
+            games[key]=dict(pool=pool,groups=groups(w,m,pool),rights=rights(user,w,m,states,pool),available=options(w,m,states,pool),
                 pairs=[states.get((m,i),dict(version=0,subs=['',''],draft=None)) for i in range(4)])
-        return dict(games=games,board=board,username=user.username,golfer=user.golfer)
+        return dict(games=games,board=board,team=teams.get(user.golfer),role=user.role,username=user.username,golfer=user.golfer)
 
 class Opening(BaseModel):
+    player:str
     matchup:int
     pair:int=Field(ge=0,le=3)
     side:int=Field(ge=0,le=1)
@@ -304,6 +317,12 @@ def post_opening(w:int,body:Opening,request:Request):
     with db.begin() as c:
         user=signed(c,request)
         c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
+        t=(m,fixture(w,m)['b'])[body.side]
+        player=groups(w,m,weekly_pool(c,w))[body.pair][('left','right')[body.side]]['name']
+        if not manages(user,t) and user.golfer!=player:
+            raise HTTPException(403,'You can only request your own substitute.')
+        if player!=body.player:
+            raise HTTPException(409,'Lineup changed. Refresh before posting.')
         current=latest(c,w).get((m,body.pair),{})
         if current.get('subs',['',''])[body.side] or started(current.get('draft')):
             raise HTTPException(409,'This slot is filled or scoring has started.')
@@ -324,11 +343,11 @@ def respond(w:int,rid:int,action:str,request:Request):
                          FOR UPDATE"""),dict(id=rid,w=w,s=season)).first()
         if not row:
             raise HTTPException(409,'This opening is no longer available.')
-        if action=='cancel' and row.owner_id==user.id:
+        if action=='cancel' and (row.owner_id==user.id or manages(user,(row.matchup,fixture(w,row.matchup)['b'])[row.side])):
             c.execute(text("UPDATE coverage SET status='Canceled',handled_by=:u WHERE id=:id"),dict(u=user.id,id=rid))
             return
         if action!='claim' or row.owner_id==user.id or not user.golfer:
-            raise HTTPException(403,'Choose a golfer in My account and claim another scorer’s request.')
+            raise HTTPException(403,'You need an admin-linked golfer to claim another member’s request.')
         state=latest(c,w).get((row.matchup,row.pair),{})
         subs=list(state.get('subs',['','']))
         if subs[row.side] or started(state.get('draft')):
@@ -336,4 +355,183 @@ def respond(w:int,rid:int,action:str,request:Request):
         subs[row.side]=user.golfer
         draft=state.get('draft') or dict(detail=False,gross=['',''],points=['',''],holes=[['','']]*9)
         body=Change(version=state.get('version',0),username=user.username,draft=draft,subs=subs)
-        return apply_change(c,user,w,row.matchup,row.pair,body)
+        return apply_change(c,user,w,row.matchup,row.pair,body,claim=True)
+
+from typing import Literal
+
+ADMIN='Admin'
+CAP='Captain'
+VICE='Vice Captain'
+rosters={}
+for p in schedule[0]['pool']:
+    rosters[p['team']]=[p]
+for match in schedule[0]['matches'].values():
+    for g in match['groups']:
+        rosters[match['a']].append(g['left'])
+        rosters[match['b']].append(g['right'])
+teams={p['name']:t for t,players in rosters.items() for p in players}
+
+def manages(u,t):
+    return bool(u and (u.role==ADMIN or (u.role in (CAP,VICE) and teams.get(u.golfer)==t)))
+
+def lead_map(c):
+    return {r.linked:r.role for r in c.execute(text("SELECT linked,role FROM scorers WHERE enabled AND role IN ('Captain','Vice Captain')"))}
+
+def weekly_pool(c,w):
+    changes=dict(c.execute(text('SELECT team,golfer FROM rotation WHERE week=:w AND season=:s'),dict(w=w,s=season)).tuples().all())
+    return [dict(next(p for p in rosters[t] if p['name']==changes.get(t,orig['name'])),team=t,off=True)
+            for orig in schedule[w-1]['pool'] for t in [orig['team']]]
+
+def groups(w,m,pool):
+    f=fixture(w,m)
+    out={p['name'] for p in pool}
+    def active(team):
+        return sorted([dict(p,off=False) for p in rosters[team] if p['name'] not in out],key=lambda p:p['full'])
+    return [dict(left=a,right=b,time=f['first' if i<2 else 'second'])
+            for i,(a,b) in enumerate(zip(active(m),active(f['b'])))]
+
+def rights(u,w,m,states,pool):
+    sides=[manages(u,n) for n in (m,fixture(w,m)['b'])]
+    score=[]
+    for i,g in enumerate(groups(w,m,pool)):
+        subs=states.get((m,i),{}).get('subs',['',''])
+        score.append(any(sides) or bool(u and u.golfer in [subs[0] or g['left']['name'],subs[1] or g['right']['name']]))
+    return dict(manage=sides,score=score)
+
+def log(c,u,action,subject,details):
+    c.execute(text('INSERT INTO management_log(who,action,subject,details) VALUES(:u,:a,:t,:d)'),
+              dict(u=u.username,a=action,t=subject,d=Jsonb(details)))
+
+def require_admin(c,req):
+    u=signed(c,req)
+    if u.role!=ADMIN:
+        raise HTTPException(403,'Administrator access required.')
+    return u
+
+def management_lock(c):
+    c.execute(text('SELECT pg_advisory_xact_lock(2027,0)'))
+
+def public_user(r):
+    return dict(id=r.id,username=r.username,golfer=r.linked,team=teams.get(r.linked),role=r.role,enabled=r.enabled)
+
+@router.get('/management')
+def users(request:Request,response:Response):
+    response.headers['Cache-Control']='no-store'
+    with db.begin() as c:
+        u=signed(c,request)
+        t=teams.get(u.golfer)
+        if u.role==ADMIN:
+            rows=c.execute(text('SELECT id,username,linked,role,enabled FROM scorers ORDER BY username'))
+            logs=c.execute(text('SELECT * FROM management_log ORDER BY id DESC LIMIT 60')).mappings().all()
+        elif u.role in (CAP,VICE) and t:
+            rows=c.execute(text('SELECT id,username,linked,role,enabled FROM scorers WHERE enabled AND linked=ANY(:members)'),
+                           dict(members=[p['name'] for p in rosters[t]]))
+            logs=[]
+        else:
+            raise HTTPException(403,'Team management access required.')
+        return dict(users=[public_user(r) for r in rows],logs=logs,
+                    pool=[weekly_pool(c,i+1) for i in range(len(schedule))])
+
+class RoleEdit(BaseModel):
+    golfer:str|None
+    role:Literal['Admin','Captain','Vice Captain','Member']
+    enabled:bool
+
+@router.put('/management/users/{uid}')
+def change_role(uid:int,body:RoleEdit,request:Request):
+    write_check(request)
+    with db.begin() as c:
+        management_lock(c)
+        u=require_admin(c,request)
+        target=c.execute(text('SELECT id,username,linked,role,enabled FROM scorers WHERE id=:id FOR UPDATE'),dict(id=uid)).first()
+        if not target:
+            raise HTTPException(404,'Unknown user.')
+        if body.golfer is not None and body.golfer not in teams:
+            raise HTTPException(422,'Select a valid golfer.')
+        if body.role in (CAP,VICE) and not body.golfer:
+            raise HTTPException(422,'Team officers need a linked golfer.')
+        if uid==u.id and (not body.enabled or body.role!=ADMIN):
+            raise HTTPException(409,'Another administrator must change your admin access.')
+        for r in c.execute(text('SELECT id,linked,role,enabled FROM scorers WHERE id<>:id'),dict(id=uid)):
+            if body.golfer and r.linked==body.golfer:
+                raise HTTPException(409,'That golfer is already linked.')
+            if body.enabled and r.enabled and body.role in (CAP,VICE) and r.role==body.role and teams.get(r.linked)==teams[body.golfer]:
+                raise HTTPException(409,'This team already has a '+body.role+'. Change the current assignment first.')
+        c.execute(text('UPDATE scorers SET linked=:golfer,role=:role,enabled=:enabled WHERE id=:uid'),dict(uid=uid,**body.model_dump()))
+        if not body.enabled:
+            c.execute(text('DELETE FROM scorer_sessions WHERE scorer=:id'),dict(id=uid))
+        log(c,u,'Account updated',target.username,dict(before=public_user(target),after=body.model_dump()))
+
+@router.post('/management/create')
+def create_account(body:Credentials,request:Request):
+    write_check(request)
+    with auth_lock,db.begin() as c:
+        u=require_admin(c,request)
+        name=body.username.lower()
+        created=c.scalar(text('INSERT INTO scorers(username,password_hash) VALUES(:n,:p) ON CONFLICT DO NOTHING RETURNING id'),
+                         dict(n=name,p=hasher.hash(body.password)))
+        if not created:
+            raise HTTPException(409,'Username already taken.')
+        log(c,u,'Account created',name,{})
+        return created
+
+class Delegate(BaseModel):
+    uid:int|None
+
+@router.post('/management/vice')
+def delegate(body:Delegate,request:Request):
+    write_check(request)
+    with db.begin() as c:
+        management_lock(c)
+        u=signed(c,request)
+        if u.role!=CAP:
+            raise HTTPException(403,'Only the team captain can delegate.')
+        t=teams[u.golfer]
+        members=[p['name'] for p in rosters[t]]
+        if body.uid is not None:
+            candidate=c.scalar(text("SELECT linked FROM scorers WHERE id=:id AND enabled AND role IN ('Member','Vice Captain') AND linked=ANY(:members)"),
+                               dict(id=body.uid,members=members))
+            if not candidate:
+                raise HTTPException(403,'Select an active teammate.')
+        c.execute(text("UPDATE scorers SET role='Member' WHERE role='Vice Captain' AND linked=ANY(:members)"),dict(members=members))
+        if body.uid is not None:
+            c.execute(text("UPDATE scorers SET role='Vice Captain' WHERE id=:id"),dict(id=body.uid))
+        log(c,u,'Vice captain','Team '+str(t),dict(golfer=candidate if body.uid is not None else None))
+
+class Rotation(BaseModel):
+    golfer:str
+
+@router.put('/management/rotation/{w}/{team}')
+def rotate(w:int,team:int,body:Rotation,request:Request):
+    write_check(request)
+    if not 1<=w<=len(schedule) or teams.get(body.golfer)!=team:
+        raise HTTPException(400,'Invalid week or golfer.')
+    with db.begin() as c:
+        management_lock(c)
+        u=signed(c,request)
+        if not manages(u,team):
+            raise HTTPException(403,'Not your team.')
+        c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
+        m=next(f['a'] for f in schedule[w-1]['matches'].values() if team in (f['a'],f['b']))
+        states=latest(c,w)
+        old=next(p['name'] for p in weekly_pool(c,w) if p['team']==team)
+        if old==body.golfer:
+            return
+        if any(k[0]==m or old in r['subs'] for k,r in states.items()) or c.scalar(text(
+            "SELECT 1 FROM coverage WHERE season=:s AND week=:w AND matchup=:m AND status='Open'"),dict(s=season,w=w,m=m)):
+            raise HTTPException(409,'Rotation locked by saved match history, an active sub assignment or an open request.')
+        c.execute(text("""INSERT INTO rotation VALUES(:s,:w,:t,:g) ON CONFLICT(season,week,team)
+            DO UPDATE SET golfer=excluded.golfer"""),dict(s=season,w=w,t=team,g=body.golfer))
+        log(c,u,'Rotation','Team '+str(team),dict(week=w,off=body.golfer,previous=old))
+
+@router.get('/info')
+def info():
+    return dict(minimum=minimum)
+
+@router.get('/directory/{w}')
+def directory(w:int,response:Response):
+    if not 1<=w<=len(schedule):
+        raise HTTPException(404)
+    response.headers['Cache-Control']='no-store'
+    with db.begin() as c:
+        return dict(pool=weekly_pool(c,w),leaders=lead_map(c))

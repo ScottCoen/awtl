@@ -15,6 +15,8 @@ spec:
         - name: league
           image: image-registry.openshift-image-registry.svc:5000/white-tee-league-dev/league:dev
           imagePullPolicy: Always
+          env:
+            - {name: LEAGUE_ENV, value: homelab}
           envFrom:
             - secretRef: {name: db}
           ports:
@@ -43,3 +45,4 @@ spec:
   to: {kind: Service, name: league}
   port: {targetPort: http}
   tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}
+
