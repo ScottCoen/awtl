@@ -1,4 +1,6 @@
 import os
+import json
+from fastapi.responses import FileResponse
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, URL, text
@@ -22,4 +24,12 @@ def ready():
         raise HTTPException(503, "Database unavailable")
     return {"status": "ready"}
 
+def page():
+    return FileResponse("static/index.html")
+
+with open("pages.json", encoding="utf-8") as routes:
+    for path in json.load(routes).values():
+        app.add_api_route(path, page, methods=["GET"])
+
 app.mount("/", StaticFiles(directory="static", html=True))
+

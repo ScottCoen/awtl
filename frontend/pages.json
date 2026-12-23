@@ -1,0 +1,15 @@
+{
+  "Home": "/",
+  "Schedule": "/schedule",
+  "Standings": "/standings",
+  "Teams": "/teams",
+  "More": "/more",
+  "Handicap simulator": "/handicap",
+  "Enter scores": "/scores",
+  "Opening night details": "/news/opening-night",
+  "Substitutes needed": "/substitutes",
+  "Find a sub opportunity": "/substitutes/available",
+  "Interest noted": "/substitutes/interest",
+  "Request a substitute": "/substitutes/request",
+  "Request preview": "/substitutes/preview"
+}
