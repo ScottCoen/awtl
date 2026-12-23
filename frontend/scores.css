@@ -32,3 +32,17 @@
  .scoring small{font-size:13px}
 }
 @media print{.matchday a.primary.screenOnly{display:none}}
+.scoring fieldset{margin:0;padding:0;border:0;min-width:0}
+.scoring :disabled,.account :disabled{opacity:.6;cursor:default}
+.identity,.savebar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.savebar{margin:16px 0 8px}
+.savebar button.primary,.account button.primary{font-size:18px}
+.account label,.swap label{display:block;margin:16px 0}
+.activity,.swap{margin:10px 0 16px;border-radius:10px;border:1px solid #b3cde0;padding:0 12px}
+.scoring summary{padding:13px 0;font-weight:650;cursor:pointer}
+.activity>div{border-top:1px solid #c9dbed;padding:12px 0}
+.activity{overflow-wrap:anywhere}
+.swap select{margin-top:5px;padding:5px}
+.scoring .swap small{margin-bottom:8px}
+.scoring .primary{margin-top:8px}
+@media print{.matchday .screenOnly{display:none!important}}

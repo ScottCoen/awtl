@@ -24,6 +24,10 @@ def ready():
         raise HTTPException(503, "Database unavailable")
     return {"status": "ready"}
 
+import shared
+shared.install(db)
+app.include_router(shared.router)
+
 def page():
     return FileResponse("static/index.html")
 
@@ -32,4 +36,5 @@ with open("pages.json", encoding="utf-8") as routes:
         app.add_api_route(path, page, methods=["GET"])
 
 app.mount("/", StaticFiles(directory="static", html=True))
+
 

@@ -2,17 +2,8 @@ import React from 'react'
 import {CalendarDays, ChevronRight} from 'lucide-react'
 import './schedule.css'
 
-// Sample start times in minutes after noon. Both groups start eight minutes apart.
-const rounds = [
- {date:'May 10',courses:[['Door Creek','Front',[[1,2,232],[7,4,248],[3,5,264]]],['The Bridges','Back',[[6,9,240],[8,10,256],[11,12,272]]]]},
- {date:'May 17',courses:[['Door Creek','Back',[[1,3,240],[4,6,256],[10,11,272]]],['The Bridges','Back',[[2,5,232],[9,12,248],[7,8,264]]]]},
- {date:'May 24',courses:[['Door Creek','Back',[[7,3,256],[1,6,240],[2,9,272]]],['The Bridges','Front',[[4,8,240],[5,11,256],[10,12,272]]]]}
-] as const
-const tee=(minute:number)=>Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0')+' PM'
-export const weeks=rounds.map(({date,courses})=>({
- date, matches:courses.flatMap(([course,nine,pairs])=>pairs.map(([a,b,start])=>{return {a,b,course,nine,start,first:tee(start),second:tee(start+8)}
- })).sort((a,b)=>a.start-b.start)
-}))
+import {weeks} from './league'
+export {weeks} from './league'
 const teams=Array.from(new Set(weeks.flatMap(w=>w.matches.flatMap(m=>[m.a,m.b])))).sort((a,b)=>a-b)
 export const fixtures=weeks.map(({date,matches})=>{
  const m=matches.find(({a,b})=>a===7||b===7)!
