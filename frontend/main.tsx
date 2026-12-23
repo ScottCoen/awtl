@@ -2,6 +2,7 @@ import React, {useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {House, CalendarDays, Trophy, Ellipsis, MapPin, Clock3, Users, Megaphone, ChevronRight, Menu, CloudLightning} from 'lucide-react'
 import './style.css'
+import Scores from './Scores'
 
 import {Matchup,Teams,lineup} from './Matchup'
 import Schedule, {fixtures,weeks} from './Schedule'
@@ -24,9 +25,9 @@ function App(){
  const week=fixtures[index]?index:0
  const href=(name:string,i=week)=>routes[name]+(i?'?week='+(i+1):'')
  const states=JSON.parse(sessionStorage.getItem('wtl-modes')||'[0,0,0]')
- const [scores,save]=useState<string[]>(()=>JSON.parse(localStorage.getItem('wtl-preview-v1')||'["","",""]'))
+
  const [shot,simulate]=useState(45)
- const [gross,edit]=useState(scores[week])
+
  const [date,course,nine,time,team]=fixtures[week]
  const mode=states[week]
  const selected=weeks[week].matches.find(m=>m.a===Number(new URLSearchParams(location.search).get('match')))
@@ -47,7 +48,7 @@ function App(){
  function item(label:string,Icon=ChevronRight){
    return <a className="row" key={label} href={href(label)}><Icon/>{label}<ChevronRight/></a>
  }
- const action=mode===1?'Find a sub opportunity':mode===2?'Request a substitute':mode===3?'Schedule':scores[week]?'Edit score':'Enter scores'
+ const action=mode===1?'Find a sub opportunity':mode===2?'Request a substitute':mode===3?'Schedule':'Enter scores'
  return <>
  <header><div className="wrap bar">
  <a className="brand" href={href("Home")}><img src="/shield.svg" alt=""/><span><small>American Family</small>White Tee League</span></a>
@@ -63,7 +64,7 @@ function App(){
  <span><MapPin/>{course}</span><span><CalendarDays/>Monday, {date}</span><span><Clock3/>{nine} nine · {time}</span></div>
  <div className="details"><h2><a href={'/matchup?week='+(week+1)+'&match=7'}>Team 7 vs Team {team} ›</a></h2>
  {mode===0?<><div>{rival?.name} · HCP {rival?.hcp} &nbsp; | &nbsp; You · HCP 9</div><strong>{strokes}</strong></>:<strong>{modes[mode]}</strong>}
- <a className="primary" href={href(action==='Edit score'?'Enter scores':action)}>{action}{!mode&&scores[week]?' · '+scores[week]:''}</a></div>
+ <a className="primary" href={href(action)}>{action}</a></div>
  </section>
  <aside><div className="stats">
  <a href={href('Handicap simulator')}>My handicap<b>{handicap(history)}</b></a>
@@ -85,9 +86,7 @@ function App(){
  {page==='Standings'&&<table><thead><tr><th>Rank</th><th>Team</th><th>Points</th></tr></thead><tbody>{ranks.map((num,i)=><tr key={num} className={num===7?'mine':''}><td>{i+1}</td><td>Team {num}{num===7?' · You':''}</td><td>{[54,51,48,45,41,39,35,32,29,26,24,21][i]}</td></tr>)}</tbody></table>}
  {page==='Teams'&&<Teams w={week} mode={mode}/>}
  {page==='Matchup'&&<Matchup m={selected!} w={week} date={date} mode={mode}/>}
- {page==='Enter scores'&&<form onSubmit={e=>{e.preventDefault();const list=scores.map((v,i)=>i===week?gross:v);localStorage.setItem('wtl-preview-v1',JSON.stringify(list));save(list);location.assign(href("Home"))}}>
- <p>{course} · {date}</p><label>Your nine-hole gross score<input required type="number" inputMode="numeric" min="9" max="90" value={gross} onChange={e=>edit(e.target.value)}/></label>
- <p>{+gross>=9&&+gross<=90?'Net score '+(+gross-9):'Enter 9 to 90 strokes'}</p><button className="primary">Save on this device</button></form>}
+ {page==='Enter scores'&&<Scores m={new URLSearchParams(location.search).has('match')?selected:personal} w={week} mode={mode} date={date}/>}
  {page==='Opening night details'&&<p>Meet at the Door Creek clubhouse 20 minutes before your May 10 tee time. Bring your team roster.</p>}
  {['Substitutes needed','Find a sub opportunity'].includes(page)&&<><p>Team 2 needs a golfer at {course} on {date} at {time}.</p>{mode===1?<a className="primary" href={href('Interest noted')}>Preview volunteering</a>:<p>Only available golfers can volunteer.</p>}</>}
  {page==='Interest noted'&&<p>You would be listed as available for Team 2. No assignment was made.</p>}
@@ -98,6 +97,7 @@ function App(){
  </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
+
 
 
 

@@ -2,7 +2,7 @@ import React from 'react'
 import {Printer} from 'lucide-react'
 import './match.css'
 
-const cards={
+export const cards={
  'Door Creek':{
   source:'https://golfimprovement.ai/course/11397-door-creek-golf-course',
   rank:[11,1,5,3,15,7,9,17,13,2,18,8,12,16,6,10,4,14],
@@ -36,16 +36,19 @@ export function roster(team:number,w:number,mode:number){
  })
 }
 type Player=ReturnType<typeof roster>[number]
-type Match={a:number,b:number,course:keyof typeof cards,nine:string,first:string,second:string}
+export type Match={a:number,b:number,course:keyof typeof cards,nine:string,first:string,second:string}
 export function lineup(m:Match,w:number,mode:number){
  const active=(n:number)=>roster(n,w,mode).filter(p=>!p.off).sort((a,b)=>a.full-b.full)
  const right=active(m.b)
  return active(m.a).map((left,i)=>({left,right:right[i],time:i<2?m.first:m.second}))
 }
+export function strokesOn(rank:number[],r:number,count:number){
+ return Math.floor(count/9)+Number(rank.filter(other=>other<r).length<count%9)
+}
 export function allocation(rank:number[],offset:number,left:Player,right:Player){
  const count=Math.abs(left.hcp-right.hcp)
  const recipient=left.hcp>right.hcp?left:right
- const holes=rank.map((r,i)=>({hole:offset+i+1,n:Math.floor(count/9)+Number(rank.filter(other=>other<r).length<count%9)})).filter(h=>h.n)
+ const holes=rank.map((r,i)=>({hole:offset+i+1,n:strokesOn(rank,r,count)})).filter(h=>h.n)
  return count?recipient.name+' gets '+count+(count===1?' stroke':' strokes')+' · '+(holes.length===1?'Hole ':'Holes ')+holes.map(h=>h.hole+(h.n>1?' (×'+h.n+')':'')).join(', '):'Even match · No strokes'
 }
 export function Teams({w,mode}:{w:number,mode:number}){
@@ -63,6 +66,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  <div className="matchhead"><div><b>White Tee League · Week {w+1} · {date}, 2027</b>
  <h2>Team {m.a} vs Team {m.b}</h2>
  {m.course} · {m.nine} nine · White tees · Par {nine(card.par).reduce((n,x)=>n+x)}</div>
+  {mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Enter scores</a>}
  <button className="primary" onClick={()=>window.print()}><Printer/> Print score sheet</button></div>
  {mode===3&&<div role="alert">Canceled due to weather</div>}
  <div className="duels">{groups.map(({left,right,time},i)=><article key={i}>
@@ -84,3 +88,4 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  })}</div>
  </div>
 }
+
