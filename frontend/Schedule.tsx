@@ -4,12 +4,12 @@ import './schedule.css'
 
 // Sample start times in minutes after noon. Both groups start eight minutes apart.
 const rounds = [
- {date:'May 10',courses:[['Door Creek','Front',[[1,2,232],[7,4,248],[3,5,264]]],['Meadows','Back',[[6,9,240],[8,10,256]]]]},
- {date:'May 17',courses:[['Door Creek','Back',[[1,3,240],[4,6,256]]],['Meadows','Back',[[2,5,232],[9,10,248],[7,8,264]]]]},
- {date:'May 24',courses:[['Door Creek','Back',[[7,3,256],[1,6,240],[2,9,272]]],['Meadows','Front',[[4,8,240],[5,10,256]]]]}
+ {date:'May 10',courses:[['Door Creek','Front',[[1,2,232],[7,4,248],[3,5,264]]],['The Bridges','Back',[[6,9,240],[8,10,256],[11,12,272]]]]},
+ {date:'May 17',courses:[['Door Creek','Back',[[1,3,240],[4,6,256],[10,11,272]]],['The Bridges','Back',[[2,5,232],[9,12,248],[7,8,264]]]]},
+ {date:'May 24',courses:[['Door Creek','Back',[[7,3,256],[1,6,240],[2,9,272]]],['The Bridges','Front',[[4,8,240],[5,11,256],[10,12,272]]]]}
 ] as const
 const tee=(minute:number)=>Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0')+' PM'
-const weeks=rounds.map(({date,courses})=>({
+export const weeks=rounds.map(({date,courses})=>({
  date, matches:courses.flatMap(([course,nine,pairs])=>pairs.map(([a,b,start])=>{return {a,b,course,nine,start,first:tee(start),second:tee(start+8)}
  })).sort((a,b)=>a.start-b.start)
 }))
@@ -55,10 +55,11 @@ export default function Schedule({states}:{states:number[]}){
          const mine=a===7||b===7
          const content=<><strong>Team {a} <small>vs</small> Team {b}{mine&&<em>My team</em>}</strong>
            <span>{course} · {nine} nine</span><span>{first} &amp; {second}</span></>
-         return mine?<a className="pair own" key={a} href={'/?week='+(i+1)}>{content}<ChevronRight/></a>:<div key={a} className="pair">{content}</div>
+         return <a className={mine?'pair own':'pair'} key={a} href={'/matchup?week='+(i+1)+'&match='+a}>{content}<ChevronRight/></a>
        })}
      </article>
    })}
  </div>
 }
+
 
