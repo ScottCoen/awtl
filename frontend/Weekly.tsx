@@ -66,12 +66,12 @@ function Results({w,data}:Props){
  const low=(key:'Net'|'Gross')=>posted.length?Math.min(...posted.map(r=>r[key]!)):'—'
  return <div className="results">
  <div className="methods"><button aria-pressed={!sample} onClick={()=>demo(false)}>Saved scores</button><button aria-pressed={sample} onClick={()=>demo(true)}>Example scores</button></div>
- {sample&&<p role="alert">Illustration only · No scores are written to the database.</p>}
+ {sample&&<p className="exampleNote">Illustrative scores · Unsaved</p>}
  <div className="metrics"><span>Reported<b>{posted.length} / {list.length}</b></span><span>Low gross<b>{low('Gross')}</b></span><span>Low net<b>{low('Net')}</b></span></div>
  <div className="tools"><input type="search" aria-label="Search golfer" placeholder="Find a golfer" value={query} onChange={e=>search(e.target.value)}/>
  <select aria-label="Team" value={team} onChange={e=>filter(+e.target.value)}><option value={0}>All teams</option>{Array.from({length:12},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select>
  <select aria-label="Sort results" value={sort} onChange={e=>order(e.target.value)}>{['Team','Name','Gross','Net','Points'].map(x=><option key={x} value={x}>By {x.toLowerCase()}</option>)}</select></div>
- <small>Pts include low net. A dash means the score or match is pending. Select a golfer for the matchup.</small>
+ <small>Dash = pending · Select a golfer for details.</small>
  {!list.length&&<p>No matching golfers.</p>}
  <div className="scoreRow titleRow"><span>Golfer</span><span>HCP</span><span>Gross</span><span>Net</span><span>Pts</span></div>
  {list.map(r=><a className="scoreRow" key={r.name} href={'/matchup?week='+(w+1)+'&match='+r.match}>
@@ -138,3 +138,4 @@ function Board({w,data,request}:Props & {request:boolean}){
  {data.board.filter(s=>s.status!=='Open').map(s=><a className="row" key={s.id} href={'/matchup?week='+(w+1)+'&match='+s.matchup}>{status(s).golfer.name} · {s.status}{s.substitute?' by '+s.substitute:''} →</a>)}
  </div>
 }
+

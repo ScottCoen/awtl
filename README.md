@@ -28,3 +28,9 @@ Open a matchup and select Enter scores & subs. Register a separate test username
 Save each pair explicitly. Changes are visible to other scorers on the next five-second refresh. Unsaved work is held in the current browser tab. Earlier browser-only demo scores are not imported. Use Scoring activity for actor, time and changes. Substitutes are drawn from other teams' off-week players and keep the original tee slot. A substitution requires a blank pair in both scoring modes. The personal scenario selector is local and cannot change the shared lineup.
 
 The frontend build generates schedule.json from league.ts. The season namespace preview-2027 and match keys refer to this fixed fixture set. Change the namespace or migrate records before modifying fixture identities. PostgreSQL initializes scorer and session tables and an append-only application history at startup. The latest revision of each pair is its shared state. This does not update official standings or handicap records.
+
+## Member tools
+
+Use /register or /login. Store the single-use recovery code privately. Existing accounts can issue one from /account with the current password. The editable sample golfer selection is for substitute testing only. It is not verified membership.
+
+The /results page reads current saved drafts, including incomplete rounds, and refreshes every ten seconds. Example scores are separate and never persist. The /substitutes board and /substitutes/request support open requests, cancellation and atomic claims with eligible off-week sample golfers. A manual change in the scoring editor updates the request state. Email links prepare an unaddressed draft for the requester. There is no SMTP delivery.

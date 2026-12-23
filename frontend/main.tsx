@@ -85,7 +85,7 @@ function App(){
  <div className="welcome"><h1>{page}</h1></div>
  <section>
  {page==='Schedule'&&<Schedule states={states}/>}
- {page==='More'&&<>{item(me?'My account':'Sign in',Users)}{item('Register',Users)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}<h3>Preview scenario · {date}</h3>{modes.map((name,i)=><button className="row" key={name} onClick={()=>setMode(i)}>{name}{i===mode?' ✓':''}</button>)}</>}
+ {page==='More'&&<>{item(me?'My account':'Sign in',Users)}{!me&&item('Register',Users)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}{item('Request a substitute',Users)}<h3>Preview scenario · {date}</h3>{modes.map((name,i)=><button className="row" key={name} onClick={()=>setMode(i)}>{name}{i===mode?' ✓':''}</button>)}</>}
  {page==='Handicap simulator'&&<><p>Current handicap <b>9.12</b> · Playing 9</p><p>Last eight scores<br/>{history.join(' · ')}</p>
  <label>Next round <b>{shot}</b><input type="range" min="27" max="90" value={shot} onChange={e=>simulate(+e.target.value)}/></label>
  <h3 aria-live="polite">Projected handicap {handicap([...history.slice(1),shot])}</h3>
@@ -102,6 +102,7 @@ function App(){
  </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
+
 
 
 
