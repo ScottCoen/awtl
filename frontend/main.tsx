@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {House, CalendarDays, Trophy, Ellipsis, MapPin, Clock3, Users, Megaphone, ChevronRight, Menu, CloudLightning} from 'lucide-react'
 import './style.css'
 import Scores from './Scores'
+import {useGame,playing} from './Shared'
 
 import {Matchup,Teams,lineup} from './Matchup'
 import Schedule, {fixtures,weeks} from './Schedule'
@@ -32,7 +33,10 @@ function App(){
  const mode=states[week]
  const selected=weeks[week].matches.find(m=>m.a===Number(new URLSearchParams(location.search).get('match')))
  const personal=weeks[week].matches.find(m=>m.a===7)!
- const rival=lineup(personal,week,mode).find(g=>g.left.name==='Scott Lane')?.right
+ const {game:home}=useGame(week,page==='Home'?personal:undefined)
+ const current=home?playing(personal,week,home):lineup(personal,week,0)
+ const replaced=home&&!current.some(g=>g.left.name==='Scott Lane')
+ const rival=current.find(g=>g.left.name==='Scott Lane')?.right
  const diff=(rival?.hcp??9)-9
  const strokes=diff?(diff>0?'You give ':'You receive ')+Math.abs(diff)+(Math.abs(diff)===1?' stroke':' strokes'):'Even match'
  function setMode(value:number){states[week]=value;sessionStorage.setItem('wtl-modes',JSON.stringify(states));location.assign(href('Home'))}
@@ -63,7 +67,7 @@ function App(){
  <div className="course"><h2>{mode===1?'My week off':mode===3?'Match canceled':'My next match'}</h2>
  <span><MapPin/>{course}</span><span><CalendarDays/>Monday, {date}</span><span><Clock3/>{nine} nine · {time}</span></div>
  <div className="details"><h2><a href={'/matchup?week='+(week+1)+'&match=7'}>Team 7 vs Team {team} ›</a></h2>
- {mode===0?<><div>{rival?.name} · HCP {rival?.hcp} &nbsp; | &nbsp; You · HCP 9</div><strong>{strokes}</strong></>:<strong>{modes[mode]}</strong>}
+ {replaced?<strong>Substitute assigned for Scott</strong>:mode===0?<><div>{rival?.name} · HCP {rival?.hcp} &nbsp; | &nbsp; You · HCP 9</div><strong>{strokes}</strong></>:<strong>{modes[mode]}</strong>}
  <a className="primary" href={href(action)}>{action}</a></div>
  </section>
  <aside><div className="stats">
@@ -97,6 +101,7 @@ function App(){
  </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
+
 
 
 

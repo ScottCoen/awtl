@@ -15,7 +15,7 @@ export const cards={
   par:[4,5,3,4,4,4,4,3,5,4,5,3,4,4,5,3,4,4],
   yards:[331,510,148,325,308,382,344,138,547,360,493,159,350,380,536,134,323,325]}
 }
-import {roster,lineup,type Player,type Match} from './league'
+import {names,roster,lineup,type Player,type Match} from './league'
 export {lineup,type Match} from './league'
 export function strokesOn(rank:number[],r:number,count:number){
  return Math.floor(count/9)+Number(rank.filter(other=>other<r).length<count%9)
@@ -44,7 +44,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  <div className="matchhead"><div><b>White Tee League · Week {w+1} · {date}, 2027</b>
  <h2>Team {m.a} vs Team {m.b}</h2>
  {m.course} · {m.nine} nine · White tees · Par {nine(card.par).reduce((n,x)=>n+x)}</div>
-  {mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Scores &amp; substitutions</a>}
+  {mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Enter scores &amp; subs</a>}
  <button className="primary" onClick={()=>window.print()}><Printer/> Print score sheet</button></div>
  {mode===3&&<div role="alert">Canceled due to weather</div>}
  <div className="duels">{groups.map(({left,right,time},i)=><article key={i}>
@@ -70,5 +70,6 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  })}</div>
  </div>
 }
+
 
 

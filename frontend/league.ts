@@ -1,4 +1,4 @@
-const names=[
+export const names=[
  'Eli Park|Noah Walsh|Drew Reed|Nina Ross|Alan Cook',
  'Maya Clark|Jeff Lee|Owen Baker|Chris West|Andy Dunn',
  'Leo Foster|Taylor Gray|Troy King|Doug Banks|Tom Blake',
@@ -37,3 +37,4 @@ export const weeks=rounds.map(({date,courses})=>({
  date, matches:courses.flatMap(([course,nine,pairs])=>pairs.map(([a,b,start])=>{return {a,b,course,nine,start,first:tee(start),second:tee(start+8)}
  })).sort((a,b)=>a.start-b.start)
 }))
+

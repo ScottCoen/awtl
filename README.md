@@ -20,3 +20,11 @@ The namespace needs a Secret named db containing POSTGRESQL_PASSWORD as a random
 
 Production target is Cloud Run with external PostgreSQL. Domain transfer and production provisioning are deferred.
 
+
+## Shared scoring preview
+
+Open a matchup and select Enter scores & subs. Register a separate test username for each scorer. Registration is open, usernames are self-selected, and every logged-in tester can edit every sample match. Keep this environment private to the homelab. The dashboard persona remains fictional. Scorer accounts do not yet grant or enforce league roles.
+
+Save each pair explicitly. Changes are visible to other scorers on the next five-second refresh. Unsaved work is held in the current browser tab. Earlier browser-only demo scores are not imported. Use Scoring activity for actor, time and changes. Substitutes are drawn from other teams' off-week players and keep the original tee slot. A substitution requires a blank pair in both scoring modes. The personal scenario selector is local and cannot change the shared lineup.
+
+The frontend build generates schedule.json from league.ts. The season namespace preview-2027 and match keys refer to this fixed fixture set. Change the namespace or migrate records before modifying fixture identities. PostgreSQL initializes scorer and session tables and an append-only application history at startup. The latest revision of each pair is its shared state. This does not update official standings or handicap records.
