@@ -9,7 +9,7 @@ header{border-radius:0}
 .bar,nav,.brand,.welcome,.row,.fixture span,.course span,[role=alert]{display:flex;align-items:center;gap:12px}
 .bar,.welcome{justify-content:space-between}
 header .bar{height:100px}
-.brand{font:900 29px/.95 Impact,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:-.6px;text-align:left}
+.brand{font:800 27px/1 "Segoe UI",Arial,sans-serif;text-transform:uppercase;letter-spacing:-.4px;text-align:left}
 .brand img{width:59px}
 .brand small{font:800 14px/1.4 Arial;letter-spacing:3px;display:block;width:fit-content;border-bottom:3px solid #da0629;margin-bottom:5px}
 nav{margin-left:auto;gap:30px}
@@ -87,4 +87,5 @@ aside .row,.row{min-height:56px;font-size:16px}
 .fixture>svg{display:none}
 .fixture span{gap:6px}
 }
-@media(max-width:400px){.brand{font-size:18px;gap:6px}.brand small{font-size:9px;letter-spacing:2px}.brand img{width:40px}.fixture svg{display:none}}
+@media(max-width:400px){.brand{font-size:clamp(15px,4.6vw,18px);gap:6px}.brand small{font-size:9px;letter-spacing:2px}.brand img{width:40px}.fixture svg{display:none}}
+

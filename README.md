@@ -1,6 +1,6 @@
 # White Tee League
 
-The first development slice serves a React/TypeScript schedule preview through FastAPI. Three fictional rounds are bundled in the browser. The API checks PostgreSQL connectivity but does not store league records yet. Do not put member information on the unauthenticated preview.
+The first development slice serves a React/TypeScript dashboard preview through FastAPI. Use More to change weekly scenarios, tap My handicap to simulate a score, or tap Team rank for standings. Three fictional rounds are bundled in the browser. Demo scores persist only in local storage on the current device. The API checks PostgreSQL connectivity but does not store league records yet. Do not put member information on the unauthenticated preview.
 
 ## Rebuild on OpenShift
 
@@ -19,3 +19,4 @@ Check /health/live and /health/ready over HTTPS. Readiness runs SELECT 1. The Op
 The namespace needs a Secret named db containing POSTGRESQL_PASSWORD as a random printable string. Provision it outside Git. PostgreSQL 15 uses a 1 GiB RWO volume with an explicit homelab storage class. The internal registry uses a separate 5 GiB claim in openshift-image-registry with one Managed replica and Recreate rollout. Its claim manifest is for infrastructure reference only and is excluded from application Kustomize resources. These single-node volumes have no automatic backup configured by this project.
 
 Production target is Cloud Run with external PostgreSQL. Domain transfer and production provisioning are deferred.
+
