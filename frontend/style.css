@@ -1,15 +1,90 @@
-body{background:#f4f6f9;color:#102f50;font:18px system-ui}
-main{max-width:850px;margin:auto;padding:0 5%}
-header,button{display:flex;align-items:center;justify-content:space-between}
-header{padding:28px 0;font-size:23px}
-small,footer{display:block;font-size:14px;color:#53677b}
-section{background:linear-gradient(115deg,#082848 35%,#20638b);position:relative;overflow:hidden;border-radius:20px;color:white}
-article{position:relative;padding:40px;font-weight:600}
-svg{position:absolute;bottom:0;right:0;width:55%}
-h1{font-size:clamp(32px,6vw,56px);letter-spacing:-.04em;margin:10px 0}
-p{margin:30px 0 0}h2{font-size:23px;margin-top:32px}
-button{cursor:pointer;background:white;width:100%;border:2px solid transparent;border-radius:14px;padding:18px;margin-bottom:10px;color:inherit;font:inherit}
-button[aria-pressed=true]{border-color:#1967a0}
-span{flex:1;text-align:left;padding-left:8%}
-footer{padding:24px 0}
-@media(max-width:600px){header{font-size:18px}header small{max-width:85px;text-align:right}article{padding:22px 20px 108px}svg{width:220px}button{padding:14px 9px;font-size:16px}span{padding-left:5%}}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#e1effb,#f5f8fc);min-height:100vh;color:#0a244e;font:18px/1.4 "Segoe UI",Arial,sans-serif}
+.wrap{width:min(1160px,94%);margin:auto}
+button{color:inherit;font:inherit;font-weight:600;border:none;background:none;cursor:pointer;min-height:46px;padding:0}
+button:hover{color:#135e98}
+button:focus-visible{outline:3px solid #0083c3;outline-offset:-3px}
+header,section,.stats button,dialog{background:white;box-shadow:0 3px 12px #14386012;border:1px solid #c4d7e9;border-radius:18px;overflow:hidden}
+header{border-radius:0}
+.bar,nav,.brand,.welcome,.row,.fixture span,.course span,[role=alert]{display:flex;align-items:center;gap:12px}
+.bar,.welcome{justify-content:space-between}
+header .bar{height:100px}
+.brand{font:900 29px/.95 Impact,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:-.6px;text-align:left}
+.brand img{width:59px}
+.brand small{font:800 14px/1.4 Arial;letter-spacing:3px;display:block;width:fit-content;border-bottom:3px solid #da0629;margin-bottom:5px}
+nav{margin-left:auto;gap:30px}
+nav button:first-child{box-shadow:inset 0 -4px #e1082b}
+nav svg,.burger{display:none}
+.avatar{border-radius:50%;background:#092451;color:white!important;width:46px;margin-left:14px}
+.welcome{margin:25px 0}
+h1,h2,h3{margin:0;font-weight:700;line-height:1.2;letter-spacing:-.035em}
+h1{font-size:clamp(30px,4vw,45px)}
+h2{font-size:29px}
+h3{margin:20px 0}
+.welcome button{background:#b9e3ff;padding:0 20px;border-radius:32px}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
+section{padding:22px}
+.match{text-align:center;padding:0}
+.course{background:url(/course.svg) center bottom/100% 62% no-repeat,linear-gradient(125deg,#e7f7ff,#91dcff);height:295px;padding:22px 30px;text-align:left}
+.course h2,.details h2{font-size:38px}
+.course span{font-size:22px;font-weight:600;margin-top:6px}
+.details{padding:14px 22px 20px}
+.details h2{border-bottom:2px solid #ccdfef;padding-bottom:9px;margin-bottom:9px}
+.details strong{font-size:22px;display:block;margin:5px 0 14px}
+.primary{border-radius:12px;background:#d5082b;color:white;width:100%;font-size:24px;padding:10px}
+.primary:hover{background:#ae0521;color:white}
+aside{display:grid;grid-template-rows:1fr 1.6fr;gap:20px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stats button{font-size:22px;padding:14px 0}
+.stats b{display:block;font-size:56px;line-height:1.2}
+section>h2{padding-bottom:15px}
+.row{width:100%;text-align:left;min-height:66px;border-top:1px solid #bfd2e6;padding:12px 0}
+.row>:last-child{margin-left:auto}
+aside .row{min-height:88px;font-size:21px}
+svg{flex:none}
+.upcoming{margin-top:20px}
+.fixture{display:grid;grid-template-columns:1fr 2fr 1fr 1fr auto}
+.preview,footer{color:#476382;font-size:15px;margin:18px auto;display:block}
+dialog{color:inherit;width:min(490px,95%);padding:24px;overflow:auto;max-height:85dvh}
+dialog::backdrop{background:#051d40a6}
+dialog .bar{margin-bottom:16px}
+dialog .bar button{width:46px}
+input{display:block;width:100%;padding:10px;font:inherit;border:1px solid #678;border-radius:8px;min-height:48px}
+[role=alert]{background:#fff2df;color:#8b2906;padding:16px;border-radius:12px;margin-bottom:16px;font-weight:600}
+dialog .fixture{display:flex;flex-wrap:wrap;font-size:16px}
+dialog .fixture span{width:44%}
+dialog .fixture svg{display:none}
+@media(max-width:1000px){
+nav{gap:15px;font-size:16px}.brand{font-size:22px}.brand img{width:46px}.brand small{font-size:11px}.stats button,aside .row{font-size:18px}
+}
+@media(max-width:820px){
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom));font-size:16px}
+.wrap{max-width:580px}
+header .bar{height:74px}
+.avatar,nav button:nth-child(4){display:none}
+.burger{display:block;width:44px}
+.burger svg{width:30px;height:30px}
+nav{position:fixed;bottom:0;left:0;width:100%;background:white;z-index:2;border-top:1px solid #c4d7e9;gap:0;padding-bottom:env(safe-area-inset-bottom)}
+nav button{width:25%;height:70px;font-size:14px}
+nav svg{display:block;margin:0 auto 4px}
+.welcome{margin:12px 3px}
+.welcome button{min-height:44px;padding:0 14px}
+.grid,aside{display:grid;grid-template-columns:1fr;grid-template-rows:auto;gap:12px}
+section,.stats button{border-radius:14px}
+section{padding:15px}
+.course{height:226px;padding:15px 18px;background-size:100% 52%,cover}
+.course h2,.details h2{font-size:clamp(25px,7vw,32px)}
+.course span{font-size:17px;margin:4px 0;gap:9px}
+svg{width:21px;height:21px}
+.details{padding:10px 12px 13px}
+.details strong{font-size:19px;margin:3px 0 10px}
+.primary{font-size:21px}
+.stats{gap:12px}.stats button{font-size:16px;padding:10px 0}.stats b{font-size:36px}
+h2{font-size:24px}section>h2{padding-bottom:10px}
+aside .row,.row{min-height:56px;font-size:16px}
+.upcoming{margin-top:12px}
+.fixture{grid-template-columns:1fr 1.5fr;gap:6px}
+.fixture>svg{display:none}
+.fixture span{gap:6px}
+}
+@media(max-width:400px){.brand{font-size:18px;gap:6px}.brand small{font-size:9px;letter-spacing:2px}.brand img{width:40px}.fixture svg{display:none}}
