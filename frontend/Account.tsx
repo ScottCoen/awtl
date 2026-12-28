@@ -4,7 +4,7 @@ import {names} from './league'
 export type Me={mail:boolean,username:string,golfer:string|null,team:number|null,role:string}
 export const returnLink='?next='+encodeURIComponent(location.pathname+location.search)
 const target=new URLSearchParams(location.search).get('next')||'/'
-const next=/^\/[a-z]+(\/[a-z]+)*(\?[a-z0-9=&]+)?$/i.test(target)?target:'/'
+const next=/^\/[a-z]+(\/[a-z-]+)*(\?[^#\\]*)?$/i.test(target)?target:'/'
 const suffix='?next='+encodeURIComponent(next)
 
 export function useMe(){

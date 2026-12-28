@@ -152,8 +152,8 @@ def options(w,m,states,pool):
 def game(w:int,m:int,request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
     with transaction(request) as c:
+        user=signed(c,request)
         fixture(w,m)
-        user=actor(c,request)
         states=latest(c,w)
         pool=weekly_pool(c,w)
         pairs=[states.get((m,i),dict(version=0,subs=['',''],draft=None)) for i in range(4)]
@@ -537,6 +537,7 @@ def info():
 def directory(w:int,request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
     with transaction(request) as c:
+        signed(c,request)
         if not 1<=w<=len(ctx().schedule): raise HTTPException(404)
         return dict(pool=weekly_pool(c,w),leaders=lead_map(c))
 
@@ -566,6 +567,7 @@ def transaction(request):
 def league(request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
     with transaction(request) as c:
+        signed(c,request)
         d=ctx().data
         d['notices']=c.execute(text('SELECT title,message,urgent,created FROM notices WHERE visible ORDER BY urgent DESC,id DESC LIMIT 20')).mappings().all()
         for i,w in enumerate(d['weeks'],1):

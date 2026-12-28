@@ -21,7 +21,7 @@ export function Teams({w,mode}:{w:number,mode:number}){
  React.useEffect(()=>{fetch('/api/directory/'+(w+1)).then(r=>r.json()).then(set)},[w])
  if(!dir)return <p>Loading rosters…</p>
  return <><p>Week {w+1} · {names.length} teams · {names.length*5} golfers</p><div className="rosters">{names.map((_,i)=><article key={i}><h2>Team {i+1}</h2>
- {roster(i+1,w,mode).map(p=><div key={p.name}><b>{p.flight}</b><span>{p.name}{dir.leaders[p.name]?' · '+dir.leaders[p.name]:''}{dir.pool.some(x=>x.name===p.name)?' · Off':''}</span> HCP {p.hcp}</div>)}</article>)}</div></>
+ {roster(i+1,w,mode).map(p=><div key={p.name}><b>{p.flight}</b><span><a href={'/stats/golfers?player='+encodeURIComponent(p.name)}>{p.name}</a>{dir.leaders[p.name]?' · '+dir.leaders[p.name]:''}{dir.pool.some(x=>x.name===p.name)?' · Off':''}</span> HCP {p.hcp}</div>)}</article>)}</div></>
 }
 export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:number}){
  const {game,offline}=useGame(w,m)
@@ -43,7 +43,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  {!league.weeks[w].final&&mode!==3&&<p className="screenOnly"><a href={"/substitutes/request?week="+(w+1)+"&team="+m.a}>Request a substitute →</a></p>}
  <div className="duels">{groups.map(({left,right,time},i)=><article key={i}>
  <small>Match {i+1} · {time}</small>
- <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>Team {teams[j]} · Flight {p.flight}</small><b>{p.name}{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small></div>)}</div>
+ <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>Team {teams[j]} · Flight {p.flight}</small><b><a href={'/stats/golfers?player='+encodeURIComponent(p.name)}>{p.name}</a>{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small></div>)}</div>
  <strong>{allocation(ranks,offset,left,right)}</strong></article>)}</div>
  <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}>Team {n} · {game.pool.find(p=>p.team===n)?.name}</p>)}</div>
  <div className="holegrid">{[ ['Hole',...ranks.map((_,i)=>offset+i+1)],['Par',...nine(card.par)],['HCP',...ranks],['Yards',...nine(card.yards)] ].flatMap(row=>row.map((x,i)=><span key={row[0]+'-'+i}>{x}</span>))}</div>

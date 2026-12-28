@@ -49,7 +49,7 @@ export function Dashboard({me,w}:{me?:Me|null,w:number}){
  {assigned&&pair&&m===own&&<a className="crumb" href={pending?'/substitutes'+query:'/substitutes/request'+query+'&team='+team}>{pending?'Sub requested · View board':'Request a substitute'}</a>}</div></section>
  <aside><div className="stats"><a href="/handicap">My handicap<b>{player.full.toFixed(2)}</b></a>
  <a href="/standings">Team rank<b>{place.tie?'T':''}{rank}{['th','st','nd','rd'][rank]||'th'}</b></a></div>
- <section><h2>League links</h2><a className="row" href={'/results'+query}>Weekly results<ChevronRight/></a><a className="row" href={'/substitutes'+query}>Sub requests · {data.board.filter(r=>r.status==='Open').length} open<ChevronRight/></a><a className="row" href="/news/opening-night">Announcements<ChevronRight/></a></section></aside></div>
+ <section><h2>League links</h2><a className="row" href="/stats">League stats<ChevronRight/></a><a className="row" href={'/results'+query}>Weekly results<ChevronRight/></a><a className="row" href={'/substitutes'+query}>Sub requests · {data.board.filter(r=>r.status==='Open').length} open<ChevronRight/></a><a className="row" href="/news/opening-night">Announcements<ChevronRight/></a></section></aside></div>
  {w+1<weeks.length&&<section className="upcoming"><h2>Upcoming team matches</h2>{weeks.slice(w+1).map(({matches,date},i)=>{
  const m=matches.find(x=>[x.a,x.b].includes(team))!
  return <a className="row" href={'/matchup?week='+(w+i+2)+'&match='+m.a} key={date}>{date} · {m.course} · vs Team {m.a===team?m.b:m.a}<ChevronRight/></a>

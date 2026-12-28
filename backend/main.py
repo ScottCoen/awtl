@@ -1,6 +1,8 @@
 import os
 import json
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi import Request
+from urllib.parse import quote
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, URL, text
@@ -29,9 +31,16 @@ shared.install(db)
 app.include_router(shared.router)
 import office
 app.include_router(office.router)
+import insights
+app.include_router(insights.router)
 
-def page():
-    return FileResponse("static/index.html")
+def page(request:Request):
+    if request.url.path not in ('/login','/register','/recover'):
+        with db.connect() as c:
+            if not shared.actor(c,request):
+                target=request.url.path+('?' + request.url.query if request.url.query else '')
+                return RedirectResponse('/login?next='+quote(target,safe=''),303,headers={'Cache-Control':'no-store'})
+    return FileResponse("static/index.html",headers={'Cache-Control':'no-store'})
 
 with open("pages.json", encoding="utf-8") as routes:
     for path in json.load(routes).values():

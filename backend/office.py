@@ -208,7 +208,13 @@ def finalize(c,user,w):
                 state=states.get((a,i),{})
                 players=[next((p for p in pool if p['name']==sub),pair[k]) for sub,k in zip(state.get('subs',['','']),['left','right'])]
                 try:
-                    game['pairs'].append(score(state.get('draft'),players,runtime.data['cards'][m['course']],m['nine']))
+                    draft=state.get('draft')
+                    result_pair=score(draft,players,runtime.data['cards'][m['course']],m['nine'])
+                    for j,p in enumerate(result_pair):
+                        p['sub']=bool(state.get('subs',['',''])[j])
+                        if draft['detail'] and p['exception']=='normal':
+                            p['holes']=[h[j] for h in draft['holes']]
+                    game['pairs'].append(result_pair)
                 except ValueError as e:
                     fail(f"Team {a} vs {m['b']}, pair {i+1}: {e}")
             result['games'].append(game)

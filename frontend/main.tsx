@@ -1,3 +1,4 @@
+import {Stats} from './Stats'
 import {Office} from './Office'
 import {Reports,Standings} from './Reports'
 import {Dashboard} from './Dashboard'
@@ -14,8 +15,8 @@ import {useGame,playing} from './Shared'
 import {Matchup,Teams,lineup} from './Matchup'
 import Schedule, {weeks} from './Schedule'
 
-const links = ['Home','Schedule','Results','Standings','More']
-const icons = [House,CalendarDays,ChartColumn,Trophy,Ellipsis]
+const links = ['Home','Schedule','Results','Standings','Stats','More']
+const icons = [House,CalendarDays,ChartColumn,Trophy,ChartColumn,Ellipsis]
 
 
 import pages from './pages.json'
@@ -33,9 +34,11 @@ function App(){
  const selected=weeks[week].matches.find(m=>m.a===Number(new URLSearchParams(location.search).get('match')))
  const personal=weeks[week].matches.find(m=>m.a===me?.team||m.b===me?.team)
  const more=<a aria-label="Open menu" className="burger" href={href('More')}><Menu/></a>
+ const stats=location.pathname.startsWith('/stats')
+ const access=['Register','Sign in','Reset password'].includes(page)
  const nav=links.map((link,i)=>{
    const Icon=icons[i]
-   return <a key={link} href={link==='Schedule'?'/schedule':href(link)} aria-current={page===link?'page':undefined}><Icon/>{link}</a>
+   return <a key={link} href={link==='Schedule'?'/schedule':href(link)} aria-current={page===link||stats&&link==='Stats'?'page':undefined}><Icon/>{link}</a>
  })
  function item(label:string,Icon=ChevronRight){
    return <a className="row" key={label} href={href(label)}><Icon/>{label}<ChevronRight/></a>
@@ -44,17 +47,17 @@ function App(){
  return <>
  <header><div className="wrap bar">
  <a className="brand" href={href("Home")}><img src="/shield.svg" alt=""/><span><small>American Family</small>White Tee League</span></a>
- <nav>{nav}</nav><a className="signLink" href={me?"/account":"/login"}>{me?"Account":"Sign in"}</a>{more}
+ {!access&&<><nav>{nav}</nav><a className="signLink" href={me?"/account":"/login"}>{me?"Account":"Sign in"}</a>{more}</>}
  </div></header>
  <main className="wrap">
   {(page==="Home"||page==="Opening night details")&&league.notices.map((n,i)=><section key={i}><h2>{n.urgent?"Important · ":""}{n.title}</h2><p>{n.message}</p></section>)}
- {page==="Home"?<Dashboard me={me} w={week}/>:<div className="page">
- <a className="crumb" href={href('Home')}>← Dashboard</a> {page==='Matchup'&&<a className="crumb" href={href('Schedule')}> / Schedule</a>}
+ {stats?<Stats me={me}/>:page==="Home"?<Dashboard me={me} w={week}/>:<div className="page">
+ {!access&&<a className="crumb" href={href('Home')}>← Dashboard</a>} {page==='Matchup'&&<a className="crumb" href={href('Schedule')}> / Schedule</a>}
  <div className="welcome"><h1>{page==='Opening night details'?'Announcements':page}</h1></div>
  <section>
  {page==='Schedule'&&<Schedule states={states} myTeam={me?.team}/>}
  {page==='Manage'&&<Office me={me}/>}
- {page==='More'&&<>{me&&me.role!=='Member'&&item('Manage',Users)}{item(me?'My account':'Sign in',Users)}{!me&&item('Register',Users)}{item('History',ChartColumn)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}{item('Request a substitute',Users)}</>}
+ {page==='More'&&<>{me&&me.role!=='Member'&&item('Manage',Users)}{item(me?'My account':'Sign in',Users)}{!me&&item('Register',Users)}{item('Stats',ChartColumn)}{item('History',ChartColumn)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}{item('Request a substitute',Users)}</>}
  {page==='Handicap simulator'&&<Reports simulator/>}
  {page==='Standings'&&<Standings team={me?.team}/>}
  {page==='History'&&<Reports/>}

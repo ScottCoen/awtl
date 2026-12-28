@@ -5,12 +5,19 @@ from collections import defaultdict
 def playing(value):
     return int(Decimal(str(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
-def handicap(history,rules):
-    scores=sorted(history[-8:])
+def counting(scores):
+    """Indexes within the latest eight, breaking equal scores chronologically."""
     n=len(scores)
     if n<3:
+        return []
+    ordered=sorted(range(n),key=scores.__getitem__)
+    return ordered[1:-1] if n==8 else ordered[:{3:2,4:3,5:4,6:4,7:5}[n]]
+
+def handicap(history,rules):
+    scores=history[-8:]
+    selected=[scores[i] for i in counting(scores)]
+    if not selected:
         return None
-    selected=scores[1:-1] if n==8 else scores[:{3:2,4:3,5:4,6:4,7:5}[n]]
     average=Decimal(sum(selected))/len(selected)
     return float(((average-rules['base'])*Decimal(str(rules['percent']))/100).quantize(Decimal('.0001'),rounding=ROUND_HALF_UP))
 
