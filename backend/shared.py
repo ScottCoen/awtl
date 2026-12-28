@@ -369,7 +369,8 @@ def manages(u,t):
     return bool(u and (u.role==ADMIN or (u.role in (CAP,VICE) and ctx().teams.get(u.golfer)==t)))
 
 def lead_map(c):
-    return {r.linked:r.role for r in c.execute(text("SELECT linked,role FROM scorers WHERE enabled AND role IN ('Captain','Vice Captain')"))}
+    planned={name:CAP for name in ctx().data['captains'].values() if name}
+    return planned | {r.linked:r.role for r in c.execute(text("SELECT linked,role FROM scorers WHERE enabled AND role IN ('Captain','Vice Captain')"))}
 
 def weekly_pool(c,w):
     changes=dict(c.execute(text('SELECT team,golfer FROM rotation WHERE week=:w AND season=:s'),dict(w=w,s=ctx().key)).tuples().all())
@@ -451,6 +452,16 @@ def change_role(uid:int,body:RoleEdit,request:Request):
                 raise HTTPException(409,'That golfer is already linked.')
             if body.enabled and r.enabled and body.role in (CAP,VICE) and r.role==body.role and ctx().teams.get(r.linked)==ctx().teams[body.golfer]:
                 raise HTTPException(409,'This team already has a '+body.role+'. Change the current assignment first.')
+        captains=dict(ctx().data['captains'])
+        if target.linked and target.role==CAP:
+            captains={k:n for k,n in captains.items() if n!=target.linked}
+        if body.enabled and body.role==CAP:
+            captains[str(ctx().teams[body.golfer])]=body.golfer
+        elif body.enabled and body.role!=ADMIN and body.golfer in captains.values() and body.golfer:
+            raise HTTPException(409,'This golfer is the designated captain. Assign Captain or change the team first.')
+        if captains!=ctx().data['captains']:
+            c.execute(text("""UPDATE seasons SET definition=jsonb_set(definition,'{captains}',:caps), revision=revision+1
+                WHERE key=:s"""),dict(s=ctx().key,caps=Jsonb(captains)))
         c.execute(text('UPDATE scorers SET mail_opt=CASE WHEN linked IS DISTINCT FROM :golfer THEN false ELSE mail_opt END,email_code=NULL,linked=:golfer,role=:role,enabled=:enabled WHERE id=:uid'),dict(uid=uid,**body.model_dump()))
         if not body.enabled:
             c.execute(text('DELETE FROM scorer_sessions WHERE scorer=:id'),dict(id=uid))

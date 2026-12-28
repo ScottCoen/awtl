@@ -34,20 +34,21 @@ export function Dashboard({me,w}:{me?:Me|null,w:number}){
  const diff=(rival?.hcp||0)-player.hcp
  const query='?week='+(w+1)
  const key=query+'&match='+m.a
- const rank=league.standings.findIndex(r=>r.team===team)+1
+ const place=league.standings.find(r=>r.team===team)
+ const rank=league.standings.findIndex(r=>r.points===place.points&&r.head===place.head&&r.bonus===place.bonus)+1
  const covered=!pair&&game.groups.some(p=>[p.left.name,p.right.name].includes(golfer))
  const assigned=!weeks[w].final&&!weeks[w].cancelled&&(pair||game.rights.manage.some(Boolean))
  const pending=data.board.some(r=>r.status==='Open'&&r.matchup===m.a&&game.groups[r.pair][r.side?'right':'left'].name===golfer)
  return <>{welcome}
  <div className="grid"><section className="match">
- <div className="course"><h2>{m!==own?'Substitute round':pair?'My next match':covered?'Covered by a sub':'My week off'}</h2>
+ <div className="course"><h2>{weeks[w].cancelled?'Canceled':weeks[w].final?'Completed match':m!==own?'Substitute round':pair?'My next match':covered?'Covered by a sub':'My week off'}</h2>
  <span><MapPin/>{m.course}</span><span><CalendarDays/>{weeks[w].day}, {date}</span><span><Clock3/>{m.nine} nine · {pair?.time||'Team starts '+m.first}</span></div>
  <div className="details"><h2><a href={'/matchup'+key}>Team {m.a} vs Team {m.b} ›</a></h2>
  {rival&&<><div>{rival.name} · HCP {rival.hcp} | You · HCP {player.hcp}</div><strong>{diff?(diff>0?'You give ':'You receive ')+Math.abs(diff)+(Math.abs(diff)===1?' stroke':' strokes'):'Even match'}</strong></>}
- <a className="primary" href={assigned?'/scores'+key:'/substitutes'+query}>{assigned?'Enter scores':'Substitute board'}</a>
+ <a className="primary" href={weeks[w].final?'/results'+query:assigned?'/scores'+key:'/substitutes'+query}>{weeks[w].final?'View results':assigned?'Enter scores':'Substitute board'}</a>
  {assigned&&pair&&m===own&&<a className="crumb" href={pending?'/substitutes'+query:'/substitutes/request'+query+'&team='+team}>{pending?'Sub requested · View board':'Request a substitute'}</a>}</div></section>
  <aside><div className="stats"><a href="/handicap">My handicap<b>{player.full.toFixed(2)}</b></a>
- <a href="/standings">Team rank<b>{rank}{['th','st','nd','rd'][rank]||'th'}</b></a></div>
+ <a href="/standings">Team rank<b>{place.tie?'T':''}{rank}{['th','st','nd','rd'][rank]||'th'}</b></a></div>
  <section><h2>League links</h2><a className="row" href={'/results'+query}>Weekly results<ChevronRight/></a><a className="row" href={'/substitutes'+query}>Sub requests · {data.board.filter(r=>r.status==='Open').length} open<ChevronRight/></a><a className="row" href="/news/opening-night">Announcements<ChevronRight/></a></section></aside></div>
  {w+1<weeks.length&&<section className="upcoming"><h2>Upcoming team matches</h2>{weeks.slice(w+1).map(({matches,date},i)=>{
  const m=matches.find(x=>[x.a,x.b].includes(team))!

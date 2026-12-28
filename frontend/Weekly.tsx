@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react'
 import {Gate,returnLink} from './Account'
-import {weeks,lineup,names} from './league'
+import {weeks,lineup,names,league} from './league'
 import {playing,send,type Game} from './Shared'
 import {blank,result,started} from './Scores'
 import {cards} from './Matchup'
@@ -56,7 +56,7 @@ function Results({w,data}:Props){
    return [pair.left,pair.right].map((p,j)=>({
     name:p.name,Team:j?m.b:m.a,hcp:p.hcp,Gross:r.gross[j]?+r.gross[j]:null,Net:r.net[j],
     Points:r.total===null?null:j?20-r.total:r.total,sub:saved.subs[j],course:m.course,match:m.a,
-    progress:draft.detail?draft.holes.filter(row=>row[j]).length:0
+    outcome:draft.exception||'normal',progress:draft.detail?draft.holes.filter(row=>row[j]).length:0
    }))
   })
  })
@@ -65,7 +65,8 @@ function Results({w,data}:Props){
  const posted=list.filter(r=>r.Gross!==null)
  const low=(key:'Net'|'Gross')=>posted.length?Math.min(...posted.map(r=>r[key]!)):'—'
  return <div className="results">
- <div className="methods"><button aria-pressed={!sample} onClick={()=>demo(false)}>Saved scores</button><button aria-pressed={sample} onClick={()=>demo(true)}>Example scores</button></div>
+ <p>{weeks[w].cancelled?'Canceled · No official points':weeks[w].final?'Official results':'In progress · Scores may change'}</p>
+ {league.key==='preview-2027'&&!weeks[w].final&&<div className="methods"><button aria-pressed={!sample} onClick={()=>demo(false)}>Saved scores</button><button aria-pressed={sample} onClick={()=>demo(true)}>Example scores</button></div>}
  {sample&&<p className="exampleNote">Illustrative scores · Unsaved</p>}
  <div className="metrics"><span>Reported<b>{posted.length} / {list.length}</b></span><span>Low gross<b>{low('Gross')}</b></span><span>Low net<b>{low('Net')}</b></span></div>
  <div className="tools"><input type="search" aria-label="Search golfer" placeholder="Find a golfer" value={query} onChange={e=>search(e.target.value)}/>
@@ -75,7 +76,7 @@ function Results({w,data}:Props){
  {!list.length&&<p>No matching golfers.</p>}
  <div className="scoreRow titleRow"><span>Golfer</span><span>HCP</span><span>Gross</span><span>Net</span><span>Pts</span></div>
  {list.map(r=><a className="scoreRow" key={r.name} href={'/matchup?week='+(w+1)+'&match='+r.match}>
- <span>{r.name}{r.sub?' · Sub':''}<small>Team {r.Team} · {r.course}{r.progress>0&&r.progress<9?' · '+r.progress+'/9':''}</small></span>
+ <span>{r.name}{r.sub?' · Sub':''}<small>Team {r.Team} · {r.course}{r.outcome!=='normal'&&' · '+r.outcome.replace(/[01]$/,'')}{r.progress>0&&r.progress<9?' · '+r.progress+'/9':''}</small></span>
  <span>{r.hcp}</span><b>{r.Gross??'—'}</b><b>{r.Net??'—'}</b><span>{r.Points??'—'}</span></a>)}
  </div>
 }
@@ -115,7 +116,7 @@ function Board({w,data,request}:Props & {request:boolean}){
  <p>{m.course} · {m.nine} nine · vs Team {side?m.a:m.b}</p>
  {slots.length?<><label>Golfer needing coverage<select name="pair" key={team}>{slots.map(s=><option key={s.i} value={s.i}>{s.p.name} · {s.time}</option>)}</select></label>
  <label>Note (optional)<textarea name="note" maxLength={240}/></label>
- <p>This posts to the league board. Email delivery is off.</p>
+ <p>This posts to the league board. Eligible golfers who opted in are added to the league email queue.</p>
  <button className="primary" disabled={busy}>Post request</button></>:<p>No unfilled, unstarted slots available.</p>}
  {message&&<p role="alert">{message}</p>}<a href={back}>Back to requests</a></form>
  const open=data.board.filter(s=>s.status==='Open')

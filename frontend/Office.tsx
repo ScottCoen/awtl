@@ -90,7 +90,7 @@ function Workspace({data,me}){
  const [flash]=useState(()=>{const m=sessionStorage.getItem('officeMessage');sessionStorage.removeItem('officeMessage');return m})
  function go(name,key=record.key){location.assign(link(name,key))}
  function save(publish=false,next=page){
-  if(publish&&!confirmAction('Publish '+d.title+'? The current season becomes read only. Officer access will be reassigned from the new roster.'))return
+  if(publish&&!confirmAction('Publish '+d.title+'? The current season becomes read only. Officer access will be reassigned from the new roster and unsent mail discarded.'))return
   perform('season',{definition:d,key:record.key,revision:record.revision,publish},out=>{
    flag(false);sessionStorage.setItem('officeMessage',out.message)
    setTimeout(()=>go(next),60)
@@ -240,6 +240,7 @@ function Workspace({data,me}){
  <button disabled={busy||i!==Object.keys(data.finals).length} onClick={()=>{if(confirmAction('Finalize week '+(i+1)+'?'))perform('finalize',{week:i+1})}}>Finalize week {i+1}</button>}</article>)}
  </>}
  {page==='Championship'&&<>
+ <p>Rank each flight by gross minus playing handicap. Lowest net earns 4 points, then 3, 2 and 1. Ties split the available points equally.</p>
  <p>Select the four qualified teams. Change a cutoff tie only after recording the qualification decision. All five flights play.</p>
  {league.championship&&<p>Champion · Team {league.championship.winner} · <a href="/history">View results</a></p>}
  {finalists.length===4?<form onSubmit={e=>{
@@ -252,11 +253,12 @@ function Workspace({data,me}){
  {finalists.map((t,i)=><label key={i}>Qualifier {i+1}<select value={t} onChange={e=>qualify(finalists.map((z,j)=>i===j?+e.target.value:z))}>{league.standings.map(r=><option key={r.team} value={r.team}>Team {r.team} · {r.points} pts</option>)}</select></label>)}
  {'ABCDE'.split('').map((flight,i)=><article className="task" key={i}><b>Flight {flight} · Gross scores</b><div className="split">{finalists.map(t=>{
  const name=league.teams[t-1][i].name
- return <label key={t}>{name} · Team {t}<input type="number" name={'score-'+name} required min="9" max="90"/></label>
+ return <label key={t}>{name} · Team {t} · HCP {data.championshipHcp[name]}<input type="number" name={'score-'+name} required min="9" max="90"/></label>
  })}</div></article>)}
  <label>Qualification tie decision<input name="decision"/></label>
  <label>Coin flip after tied team points and low net<select value={coin} onChange={e=>flip(+e.target.value)}><option value={0}>Not needed</option>{finalists.map(t=><option key={t} value={t}>Team {t}</option>)}</select></label>
- <button disabled={busy}>Calculate and record</button></form>:<p>At least four teams are required.</p>}
+ {league.weeks.some(w=>!w.final)&&<p>Finalize all regular weeks to confirm playing handicaps and record the championship.</p>}
+ <button disabled={busy||league.weeks.some(w=>!w.final)||new Set(finalists).size!==4}>Calculate and record</button></form>:<p>At least four teams are required.</p>}
  </>}
  {page==='Announcements'&&<>
  <form onSubmit={e=>{e.preventDefault();const v=values(e.currentTarget);perform('announce',{...v,urgent:!!v.urgent,queue:!!v.queue})}}>

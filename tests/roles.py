@@ -11,17 +11,18 @@ def reject(fn,status=403):
 with main.db.connect() as c:
     # Shadow league tables for this connection only. No changes to real assignments.
     for table in ('scorers','scorer_sessions','league_edits','rotation','coverage','management_log'):
-        c.execute(text(f'CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL) ON COMMIT DROP'))
+        c.execute(text(f'CREATE TEMP TABLE {table} (LIKE {table} INCLUDING ALL) ON COMMIT DROP'))
     @contextmanager
     def begin():
         yield c
     s.db=SimpleNamespace(begin=begin)
+    s.seasons.context.set(s.seasons.load(c))
     def register():
         n='qa'+secrets.token_hex(6)
         key=secrets.token_hex(32)
         uid=c.scalar(text("insert into scorers(username,password_hash) values (:n,'!') returning id"),dict(n=n))
         c.execute(text('insert into scorer_sessions(digest,scorer) values(:d,:u)'),dict(d=s.digest(key),u=uid))
-        return SimpleNamespace(cookies={s.cookie:key},headers={'x-league':'1'},uid=uid,name=n)
+        return SimpleNamespace(method='POST',cookies={s.cookie:key},headers={'x-league':'1'},uid=uid,name=n)
     adm,cap,v,mem,other=[register() for _ in range(5)]
     c.execute(text("update scorers set role='Admin' where id=:i"),dict(i=adm.uid))
     def assign(u,g,role='Member',enabled=True):

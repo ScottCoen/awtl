@@ -37,10 +37,10 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  <div className="matchhead"><div><b>White Tee League · Week {w+1} · {date}, {league.year}</b>
  <h2>Team {m.a} vs Team {m.b}</h2>
  {m.course} · {m.nine} nine · White tees · Par {nine(card.par).reduce((n,x)=>n+x)}</div>
-  {mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Enter scores &amp; subs</a>}
+  {league.weeks[w].final?<a className="screenOnly" href={'/results?week='+(w+1)}>Official results →</a>:mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Enter scores &amp; subs</a>}
  <button className="primary" onClick={()=>window.print()}><Printer/> Print score sheet</button></div>
  {mode===3&&<div role="alert">Canceled due to weather</div>}
- <p className="screenOnly"><a href={"/substitutes/request?week="+(w+1)+"&team="+m.a}>Request a substitute →</a></p>
+ {!league.weeks[w].final&&mode!==3&&<p className="screenOnly"><a href={"/substitutes/request?week="+(w+1)+"&team="+m.a}>Request a substitute →</a></p>}
  <div className="duels">{groups.map(({left,right,time},i)=><article key={i}>
  <small>Match {i+1} · {time}</small>
  <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>Team {teams[j]} · Flight {p.flight}</small><b>{p.name}{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small></div>)}</div>
@@ -48,7 +48,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}>Team {n} · {game.pool.find(p=>p.team===n)?.name}</p>)}</div>
  <div className="holegrid">{[ ['Hole',...ranks.map((_,i)=>offset+i+1)],['Par',...nine(card.par)],['HCP',...ranks],['Yards',...nine(card.yards)] ].flatMap(row=>row.map((x,i)=><span key={row[0]+'-'+i}>{x}</span>))}</div>
  <p className="screenOnly">Players are paired by handicap. Strokes go to the higher playing handicap, starting at the lowest hole HCP on this nine. {card.source&&<a href={card.source}>View scorecard ↗</a>}</p>
- <small>Sample lineups · {offset?'Holes 10–18':'Holes 1–9'} · {m.course==='Door Creek'?'Provisional Door Creek rankings — verify with club':'The Bridges club scorecard, 2016'}</small>
+ <small>{league.title} · {offset?'Holes 10–18':'Holes 1–9'} · {m.course==='Door Creek'?'Provisional Door Creek rankings — verify with club':m.course==='The Bridges'?'The Bridges club scorecard, 2016':'White tees'}</small>
  <div className="paper">{teams.map(n=>{
  const side=n===m.a?'left':'right'
  const list=roster(n,w,0).map(p=>{

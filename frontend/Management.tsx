@@ -27,7 +27,7 @@ export function Management({me,initial}:{initial?:string,me?:Me|null}){
  if(me.role==='Member')return <p>Only administrators and team officers can manage the league.</p>
  async function apply(path:string,values:unknown,method='PUT'){
   wait(true);notify('')
-  try{await send('/api/management/'+path,values,method);await refresh();notify('Saved.');if(path==='users/'+data?.users.find(u=>u.username===me?.username)?.id)location.reload()}
+  try{await send('/api/management/'+path,values,method);await refresh();notify('Saved.');if(path.startsWith('users/'))location.reload()}
   catch(e){notify((e as Error).message)}finally{wait(false)}
  }
  if(!data)return <p>{msg||'Loading accounts…'}</p>

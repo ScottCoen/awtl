@@ -9,7 +9,7 @@ from pydantic import BaseModel
 import shared as app
 import seasons as store
 from seasons import ctx,check,fail
-from rules import championship,handicap,score,standings
+from rules import playing,championship,handicap,score,standings
 
 router=APIRouter(prefix='/api')
 def bump(c):
@@ -66,8 +66,24 @@ def recovery(body:dict,request:Request,tasks:BackgroundTasks):
     tasks.add_task(send_recovery,str(body.get('username',''))[:32].lower())
     return dict(message='If your account is linked and opted in, check your email for a 15-minute code.')
 
+def championship_handicaps(c):
+    by_name={}
+    for row in store.past(c):
+        by_name.setdefault(row['name'],[]).append(row['gross'])
+    d=ctx().data
+    result={}
+    for team in d['teams']:
+        for p in team:
+            n=p['name']
+            value=handicap(by_name.get(n,[]),d['rules'])
+            result[n]=playing(p['full'] if value is None else value)
+    return result
+
 def dispatch(c):
     check(enabled(),'SMTP is disabled. Configure a mail secret and enable delivery first.')
+    c.execute(text("""UPDATE mail_queue m SET status='Discarded' WHERE status='Queued'
+        AND NOT EXISTS(SELECT 1 FROM golfers g JOIN scorers s ON g.name=s.linked
+        WHERE g.email=m.recipient AND s.enabled AND s.mail_opt AND NOT g.retired)"""))
     rows=c.execute(text("SELECT * FROM mail_queue WHERE status='Queued' ORDER BY id LIMIT 100 FOR UPDATE")).all()
     sent=0
     try:
@@ -99,7 +115,7 @@ def office(request:Request,response:Response):
         return dict(seasons=rows,golfers=store.records(c),notices=c.execute(text('SELECT * FROM notices ORDER BY id DESC')).mappings().all(),
             enrolled=c.scalar(text('SELECT count(*) FROM scorers WHERE enabled')),
             mail=c.execute(text('SELECT id,recipient,subject,status,created FROM mail_queue ORDER BY id DESC LIMIT 200')).mappings().all(),
-            smtp=enabled(),host=os.getenv('SMTP_HOST',''),sender=os.getenv('SMTP_FROM',''),finals=ctx().finals)
+            championshipHcp=championship_handicaps(c),smtp=enabled(),host=os.getenv('SMTP_HOST',''),sender=os.getenv('SMTP_FROM',''),finals=ctx().finals)
 
 @router.get('/reports')
 def reports(request:Request,response:Response):
@@ -170,6 +186,7 @@ def save_season(c,body):
         check(not c.scalar(text("SELECT 1 FROM coverage WHERE status='Open' AND season=:k LIMIT 1"),dict(k=ctx().key)),'Close open requests before switching seasons.')
         c.execute(text("UPDATE seasons SET status='Archived',revision=revision+1 WHERE status='Published'"))
         assign_captains(c,d,True)
+        c.execute(text("UPDATE mail_queue SET status='Discarded' WHERE status='Queued'"))
     c.execute(text('UPDATE seasons SET definition=:d,revision=revision+1,status=:status WHERE key=:k'),
               dict(d=Jsonb(d),k=key,status='Published' if publish or active else 'Draft'))
     return dict(message='Season published.' if publish else 'Season saved.',key=key)
@@ -180,8 +197,8 @@ def finalize(c,user,w):
     check(w==len(runtime.finals)+1,'Finalize weeks in order.')
     week=runtime.data['weeks'][w-1]
     result=dict(date=week['iso'],week=w,handicaps=week['handicaps'],games=[])
+    check(not c.scalar(text("SELECT 1 FROM coverage WHERE season=:s AND week=:w AND status='Open'"),dict(s=runtime.key,w=w)),'Resolve open substitute requests first.')
     if not week.get('cancelled'):
-        check(not c.scalar(text("SELECT 1 FROM coverage WHERE season=:s AND week=:w AND status='Open'"),dict(s=runtime.key,w=w)),'Resolve open substitute requests first.')
         states=app.latest(c,w)
         pool=app.weekly_pool(c,w)
         for m in week['matches']:
@@ -264,7 +281,7 @@ def manage(action:str,body:dict,request:Request):
                     check(old.name==name,'Golfer identity is permanent. Edit contact information instead.')
                     check(not args['r'] or name not in ctx().teams,'Cannot retire a current team member.')
                     if email!=old.email:
-                        c.execute(text('UPDATE scorers SET mail_opt=false WHERE linked=:n'),args)
+                        c.execute(text('UPDATE scorers SET mail_opt=false,email_code=NULL WHERE linked=:n'),args)
                     c.execute(text('UPDATE golfers SET email=:e,estimate=:h,retired=:r,notes=:notes WHERE id=:i'),args)
                 else:
                     check(not c.scalar(text('SELECT 1 FROM golfers WHERE lower(name)=lower(:n)'),args),'A golfer with this name already exists.')
@@ -290,15 +307,14 @@ def manage(action:str,body:dict,request:Request):
                     check((r['team'] in chosen and rank>=cutoff) or (r['team'] not in chosen and rank<=cutoff),'Only tied qualifiers may be changed.')
                 if len(rows)>4 and tuple(rows[4][k] for k in ('points','head','bonus'))==cutoff:
                     check(body.get('decision','').strip(),'Record the qualification coin flip.')
-                history=store.past(c)
-                h={n:handicap([r['gross'] for r in history if r['name']==n],d['rules']) for n in ctx().teams}
-                result=championship(d,chosen,body['gross'],{k:v for k,v in h.items() if v is not None})
+                result=championship(d,chosen,body['gross'],championship_handicaps(c))
                 leader=result['teams'][0]
                 tie=[r['team'] for r in result['teams'] if (r['net'],r['points'])==(leader['net'],leader['points'])]
                 winner=tie[0] if len(tie)==1 else body.get('winner')
                 check(winner in tie,'Record the coin flip winner among teams '+str(tie))
                 result.update(winner=winner,decision=body.get('decision',''),course=body['course'],date=body['date'])
                 check(body['course'] in d['cards'] and date.fromisoformat(body['date'])>date.fromisoformat(d['weeks'][-1]['iso']),'Select course and a date after regular play.')
+                app.log(c,u,'Championship result',ctx().key,dict(prior=d.get('championship'),result=result))
                 c.execute(text('UPDATE seasons SET championship=:r WHERE key=:k'),dict(r=Jsonb(result),k=ctx().key))
                 bump(c)
             elif action=='import':

@@ -71,6 +71,7 @@ def validate(d,known,final):
     check(2<=len(d['teams'])<=40 and len(d['teams'])%2==0,'Use an even team count from 2 to 40.')
     check(0<=d['rules']['percent']<=100 and 25<=d['rules']['base']<=45,'Invalid handicap rules.')
     check(len(d['weeks'])<=60,'Maximum 60 weeks.')
+    check(all(t in {str(i+1) for i in range(len(d['teams']))} for t in d['captains']),'Invalid captain team.')
     assigned=set()
     for i,team in enumerate(d['teams']):
         check(len(team)==5,'Each team needs five flight slots.')
@@ -100,7 +101,7 @@ def validate(d,known,final):
         slots=set()
         for m in w['matches']:
             for t in [m['a'],m['b']]:
-                check(1<=t<=len(d['teams']) and t not in teams,label+' has duplicate or invalid teams.')
+                check(type(t) is int and 1<=t<=len(d['teams']) and t not in teams,label+' has duplicate or invalid teams.')
                 teams.add(t)
             check(m['course'] in d['cards'] and m['nine'] in ('Front','Back'),label+' needs a course and nine.')
             check(clock(m['first'])<clock(m['second']),label+' needs increasing tee times.')
