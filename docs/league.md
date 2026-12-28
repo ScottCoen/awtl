@@ -8,4 +8,8 @@ Quick entry accepts final gross per golfer. Hole points or complete cards are ne
 
 Working formula uses (average - 36) * 0.96. With eight eligible rounds remove one low and one high from the most recent eight. For 3–7 use the best 2,3,4,4,5 respectively. Round to nearest whole for play. Estimates are for draft placement. Carry handicaps across seasons. Share calculations with the what-if simulator without changing history.
 
-Verify before implementation: provisional scoring under three rounds, carryover window, course par exception, flight pairing, championship format and substitution eligibility details. Treat historical 99 as unresolved missing data, never a real score. Seven discrepancies in the 2026 export require reconciliation. Never commit personal exports.
+Before three eligible rounds, publishing requires an explicitly approved provisional handicap. Keep the rolling window across seasons. Historical 99 is treated as missing. Reconcile the seven discrepancies in the prior export before importing actual records. Never commit personal exports.
+
+Four qualifiers play all five flights. Rank by gross minus rounded playing handicap within each flight. Award 4, 3, 2 and 1 and average the occupied places for ties. Each flight distributes 10 points and the championship distributes 50. Highest team points wins. Use total low net then a recorded coin flip for an unresolved team tie. Regular season qualification uses points, head-to-head and match bonus points, then a recorded coin flip at the cutoff.
+
+Working interpretations to verify include the handicap base on non-par-36 nines, the late-arrival forfeits entered by agreement, and the no-show award capped at 17. Championship scores remain separate from the regular rolling history. Check provisional Door Creek hole rankings and current course cards before live play.

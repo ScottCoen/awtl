@@ -27,13 +27,13 @@ Open a matchup and select Enter scores & subs. Register a separate test username
 
 Save each pair explicitly. Changes are visible to other scorers on the next five-second refresh. Unsaved work is held in the current browser tab. Earlier browser-only demo scores are not imported. Use Scoring activity for actor, time and changes. Substitutes are drawn from other teams' off-week players and keep the original tee slot. A substitution requires a blank pair in both scoring modes.
 
-The frontend build generates schedule.json from league.ts. The season namespace preview-2027 and match keys refer to this fixed fixture set. Change the namespace or migrate records before modifying fixture identities. PostgreSQL initializes scorer and session tables and an append-only application history at startup. The latest revision of each pair is its shared state. This does not update official standings or handicap records.
+The first startup seeds the 2027 preview from preview.ts only if the seasons table is empty. The existing preview key, account links, rotations and edit history are preserved. All published schedules, rosters, scorecards and rules are subsequently read from PostgreSQL.
 
 ## Member tools
 
 Use /register or /login. Store the single-use recovery code privately. Existing accounts can issue one from /account with the current password. The four-character minimum requires LEAGUE_ENV=homelab. The default minimum is twelve. Use unique test passwords.
 
-The /results page reads current saved drafts, including incomplete rounds, and refreshes every ten seconds. Example scores are separate and never persist. The /substitutes board and /substitutes/request support open requests, cancellation and atomic claims with eligible off-week sample golfers. A manual change in the scoring editor updates the request state. Email links prepare an unaddressed draft for the requester. There is no SMTP delivery.
+The /results page reads current saved drafts, including incomplete rounds, and refreshes every ten seconds. Example scores are separate and never persist. The /substitutes board and /substitutes/request support open requests, cancellation and atomic claims with eligible off-week sample golfers. A manual change in the scoring editor updates the request state. Email links prepare an unaddressed draft for the requester. Requests also queue notices for eligible opted-in members.
 
 ## Access and weekly rotation
 
@@ -44,8 +44,33 @@ The first Admin is designated by the cluster operator following verification of 
 - Members can enter scores for a pair they play in, including as a substitute, request coverage for themselves and volunteer when eligible.
 - Unlinked members can read results but cannot post scores or request a substitute.
 
-Rotation is locked by saved matchup history, open requests or double booking. Scores and approvals are separate from sample handicap and standings displays. The simulator uses example history.
+Rotation is locked by saved matchup history, open requests or double booking. Finalizing a week locks it for scoring and updates official standings and subsequent handicaps.
 
-Run the role integration checks against the homelab using PowerShell. They run in a transaction with temporary tables and roll back.
+## Running a season
 
-    Get-Content tests/roles.py -Raw | oc -n white-tee-league-dev exec -i deployment/league -- python -
+1. Open /admin and use Golfers for permanent identities and private contact details. Names are unique and cannot be renamed. Record the initial estimate for draft placement.
+2. In Seasons, create a draft or copy a season. Copies keep calendar month and day, rosters, approvals, courses and rules. Review the weekdays and provisional approvals. Enter breaks and remove any conflicting dates. Use Courses to check stroke indexes, pars and yardages.
+3. In Teams, assign A through E and select a captain. Approve the starting handicap for anyone without three eligible scores. Link a designated captain to a Captain account under Users. In Schedule, enter team matchups and two tee times or import date,a,b,course,nine,first,second. Use ISO dates, Front or Back, and times such as 4:08 PM. Check the off-week rotation after publishing.
+4. Publishing archives the current season, clears queued mail, and resets team officer assignments. Close outstanding requests first. Back up the database before switching. Archives are read only. Saved match history locks roster and rule changes and the associated schedule and course.
+5. Review Results and finalize weeks in sequence under Scoring. A missing gross or hole points blocks a normal match. Reopening requires a reason, preserves the audit record and reopens every later week. Recheck scores before finalizing again. Results show drafts until finalized.
+6. After the last regular week, open Championship. Record any qualification decision, enter 20 gross scores and save. Use History for printable standings, championship flights, roster snapshots, weekly results and individual trends. The handicap simulator uses the current rules without writing rounds.
+
+## Email
+
+Delivery is off by default. The optional league-smtp Secret supplies SMTP_HOST, SMTP_PORT (default 587), SMTP_FROM, SMTP_USERNAME, SMTP_PASSWORD and LEAGUE_SEND=yes. Use a STARTTLS server with a trusted certificate. Restart the app after changing the Secret. Keep credentials outside Git. Verify the golfer address and account link before enabling email recovery. Members opt in from My account. Recovery requests deliver a separate 15-minute code directly when configured. The original one-time code remains usable until reset.
+
+Announcements are public. Administrators review and send queued announcements, substitute notices, reminders and results in batches of up to 100 under Email. Review pending requests before sending and discard obsolete notices. No automatic mail schedule is installed.
+
+## Historical data
+
+Use a flat UTF-8 CSV with columns name,date,gross,course,team. Course and team are optional. Dates must be YYYY-MM-DD before the first published week. Use Import to validate and then commit before finalizing the first week. Existing identical rounds are skipped. Missing scores and 99 are ignored. Conflicting golfer/date entries are rejected. This imports round history only.
+
+For a local Access file, install mdbtools and use a flat scores table with one golfer per row. Export joined tables as CSV from Access first if needed. Map case-sensitive column names with the helper. Keep exports outside the repository.
+
+    mdb-tables -1 league.mdb
+    python tools/rounds.py league.mdb ../rounds.csv --table Scores --name Golfer --date Played --gross Score
+    python tools/rounds.py ../export.csv ../converted.csv --name Golfer --date Played --gross Score --format "%m/%d/%Y"
+
+## Verification
+
+Run python tests/test_rules.py locally. For integration tests use a disposable app pod with PGOPTIONS set to -c search_path=wtl_qa_NAME and an empty schema of that name owned by league. Run tests/roles.py and then tests/season.py via oc exec -i POD -- python - with each test as stdin. The season test writes synthetic records and changes the published season in that schema.
