@@ -41,7 +41,7 @@ export function Dashboard({me,w}:{me?:Me|null,w:number}){
  const pending=data.board.some(r=>r.status==='Open'&&r.matchup===m.a&&game.groups[r.pair][r.side?'right':'left'].name===golfer)
  return <>{welcome}
  <div className="grid"><section className="match">
- <div className="course"><h2>{weeks[w].cancelled?'Canceled':weeks[w].final?'Completed match':m!==own?'Substitute round':pair?'My next match':covered?'Covered by a sub':'My week off'}</h2>
+ <div className="course matchBanner"><h2>{weeks[w].cancelled?'Canceled':weeks[w].final?'Completed match':m!==own?'Substitute round':pair?'My next match':covered?'Covered by a sub':'My week off'}</h2>
  <span><MapPin/>{m.course}</span><span><CalendarDays/>{weeks[w].day}, {date}</span><span><Clock3/>{m.nine} nine · {pair?.time||'Team starts '+m.first}</span></div>
  <div className="details"><h2><a href={'/matchup'+key}>Team {m.a} vs Team {m.b} ›</a></h2>
  {rival&&<><div>{rival.name} · HCP {rival.hcp} | You · HCP {player.hcp}</div><strong>{diff?(diff>0?'You give ':'You receive ')+Math.abs(diff)+(Math.abs(diff)===1?' stroke':' strokes'):'Even match'}</strong></>}
