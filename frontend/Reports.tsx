@@ -42,6 +42,7 @@ export function Reports({simulator=false}){
  <label>Golfer<select value={name} onChange={e=>pick(e.target.value)}><option value="">Select a golfer</option>{choices.map(n=><option key={n}>{n}</option>)}</select></label>
  {name&&<>
  <h3>{name} · {scores.length} eligible rounds</h3>
+ <a className="row" href={'/stats/golfers?source=official&season=all&player='+encodeURIComponent(name)}>View trends and counting scores →</a>
  <div className="metrics"><span>Handicap<b>{hcp(scores)??full??'—'}</b></span><span>Average<b>{scores.length?(scores.reduce((a,b)=>a+b)/scores.length).toFixed(1):'—'}</b></span><span>Best<b>{scores.length?Math.min(...scores):'—'}</b></span></div>
  {scores.length<3&&<p>Provisional · {3-scores.length} more eligible rounds to establish a handicap.</p>}
  {simulator?<><p>Latest eight · {scores.slice(-8).join(' · ')||'No scores yet'}</p>

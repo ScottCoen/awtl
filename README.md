@@ -55,11 +55,19 @@ Rotation is locked by saved matchup history, open requests or double booking. Fi
 5. Review Results and finalize weeks in sequence under Scoring. A missing gross or hole points blocks a normal match. Reopening requires a reason, preserves the audit record and reopens every later week. Recheck scores before finalizing again. Results show drafts until finalized.
 6. After the last regular week, open Championship. Record any qualification decision, enter 20 gross scores and save. Use History for printable standings, championship flights, roster snapshots, weekly results and individual trends. The handicap simulator uses the current rules without writing rounds.
 
+## Stats
+
+Sign in to access league pages and data. Registration and recovery remain public. Self-registration creates a member who can view stats even before account linking. Sign-in does not require an invitation.
+
+On /stats choose League records or, in the 2027 preview, Fictional seasons. Until the first week is finalized the preview defaults to fictional 2025 and 2026 seasons. These 1,440 deterministic cards use the seed rosters, never write to PostgreSQL and do not participate in published handicap calculations. The official view uses finalized eligible regular-season rounds and imported history. A sub keeps personal statistics and represents the assigned team. Championship results live exclusively in the season archive.
+
+The Last 8 scores page shows carryover, marks the counting rounds supplied by the scoring engine and links to each round. Profile change compares the opening full handicap with the closing handicap. Imported history uses the first available established handicap and current formula. Detailed hole statistics require complete scorecards. Quick totals remain eligible for scoring trends and handicap history. Average and rate leaderboards require at least three qualifying rounds per person in the filtered selection. Totals show card coverage. Print the selected view or export Last 8 scores to CSV.
+
 ## Email
 
 Delivery is off by default. The optional league-smtp Secret supplies SMTP_HOST, SMTP_PORT (default 587), SMTP_FROM, SMTP_USERNAME, SMTP_PASSWORD and LEAGUE_SEND=yes. Use a STARTTLS server with a trusted certificate. Restart the app after changing the Secret. Keep credentials outside Git. Verify the golfer address and account link before enabling email recovery. Members opt in from My account. Recovery requests deliver a separate 15-minute code directly when configured. The original one-time code remains usable until reset.
 
-Announcements are public. Administrators review and send queued announcements, substitute notices, reminders and results in batches of up to 100 under Email. Review pending requests before sending and discard obsolete notices. No automatic mail schedule is installed.
+Announcements are visible to signed-in users. Administrators review and send queued announcements, substitute notices, reminders and results in batches of up to 100 under Email. Review pending requests before sending and discard obsolete notices. No automatic mail schedule is installed.
 
 ## Historical data
 

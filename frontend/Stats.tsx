@@ -16,7 +16,7 @@ const url=(to='',options={})=>{
  return '/stats'+(to?'/'+to:'')+'?'+params
 }
 const profile=name=>url('golfers',{player:name})
-const round=r=>url('round',{id:String(r.id),player:r.name})
+const round=r=>url('round',{date:r.date,record:r.season,player:r.name})
 const sum=values=>values.reduce((a,b)=>a+b,0)
 const avg=arr=>arr.length?sum(arr)/arr.length:null
 const fmt=(x,n=1)=>x==null?'—':Number(x.toFixed(n)).toString()
@@ -32,14 +32,15 @@ function summary(rows){
  const cards=rows.filter(details).length,h=holes(rows)
  const gross=values(rows,'gross'),net=values(rows,'net'),pts=values(rows,'points')
  const wins=pts.filter(x=>x>10).length,losses=pts.filter(x=>x<10).length
- const last=rows.at(-1),first=rows.find(r=>r.full!=null)
- const start=first?.full??rows.find(r=>r.after!=null)?.after
+ const last=rows.at(-1)
+ const start=rows[0]?.full??rows.find(r=>r.after!=null)?.after
  const end=last?.after??last?.full
  const delta=start==null||end==null?null:end-start
  const count=d=>cards?h.filter(x=>x.diff===d).length:null
  const mean=avg(gross)
  return {rows,n:rows.length,cards,mean,net:avg(net),netCount:net.length,best:gross.length?Math.min(...gross):null,
   birdies:count(-1),pars:count(0),eagles:count(-2),bogeys:count(1),doubles:cards?h.filter(x=>x.diff>=2).length:null,
+  par3Cards:rows.filter(r=>details(r)&&r.par.includes(3)).length,par5Cards:rows.filter(r=>details(r)&&r.par.includes(5)).length,
   par3:avg(h.filter(x=>x.par===3).map(x=>x.strokes)),par5:avg(h.filter(x=>x.par===5).map(x=>x.strokes)),
   rate:cards?count(-1)/cards:null,delta,start,end,points:pts.length?sum(pts):null,wins,losses,
   matches:pts.length,record:pts.length?[wins,losses,pts.length-wins-losses].join('–'):'—',win:pts.length?100*wins/pts.length:null,
@@ -84,14 +85,14 @@ function Breakdown({p,formula}){
  {p.recent.length>0&&<details><summary>Try another score</summary><Projection recent={p.recent} formula={formula}/></details>}</section>
 }
 function Projection({recent,formula}){
- const [v,set]=useState(45)
+ const [v,set]=useState(recent.at(-1)?.gross??45)
  const a=[...recent.map(r=>r.gross),v].slice(-8).sort((a,b)=>a-b)
  const included=a.length===8?a.slice(1,-1):a.slice(0,[0,0,0,2,3,4,4,5][a.length])
  return <label>What if I shoot {v}?<input type="range" min="9" max="90" value={v} onChange={e=>set(+e.target.value)}/>
  <b>{included.length?'Projected handicap '+fmt((avg(included)!-formula.base)*formula.percent/100,2):'Still provisional'}</b></label>
 }
 const metrics={
- birdies:['Most birdies',-1],rate:['Birdies per nine',-1,'cards'],delta:['Handicap improvement',1,'n'],mean:['Lowest scoring average',1,'n'],net:['Lowest net average',1,'netCount'],best:['Lowest round',1],spread:['Most consistent · scoring deviation',1,'n'],points:['Most points',-1],win:['Win percentage',-1,'matches'],pars:['Most pars',-1],eagles:['Most eagles',-1],par3:['Par 3 average',1,'cards'],par5:['Par 5 average',1,'cards'],n:['Most rounds',-1],subs:['Sub appearances',-1]
+ birdies:['Most birdies',-1],rate:['Birdies per nine',-1,'cards'],delta:['Handicap improvement',1,'n'],mean:['Lowest scoring average',1,'n'],net:['Lowest net average',1,'netCount'],best:['Lowest round',1],spread:['Most consistent · scoring deviation',1,'n'],points:['Most points',-1],win:['Win percentage',-1,'matches'],pars:['Most pars',-1],eagles:['Most eagles',-1],par3:['Par 3 average',1,'par3Cards'],par5:['Par 5 average',1,'par5Cards'],n:['Most rounds',-1],subs:['Sub appearances',-1]
 }
 function rank(players,key){
  const [,direction,min]=metrics[key]
@@ -109,6 +110,7 @@ function Ranking({players,metric,short=false}){
 
 function Overview({players,rows}){
  const [mode,set]=useState('scores')
+ const [day,focus]=useState('')
  const s=summary(rows)
  const dates=unique(rows.map(r=>r.date))
  const weekly=dates.map(date=>{
@@ -121,9 +123,12 @@ function Overview({players,rows}){
  <Metrics items={[[ 'Rounds',s.n,dates.length+' dates · '+players.filter(p=>p.n).length+' golfers',Flag],['Scoring average',fmt(s.mean),fmt(s.net)+' average net',Target],['Birdies',s.birdies,s.cards+' detailed cards',Trophy],['Avg. handicap',fmt(avg(values(players,'end')),2),'Through last round',Activity]]}/>
  <div className="statGrid">
  <section><div className="toolbar"><h2>League trends</h2><select aria-label="Trend" value={mode} onChange={e=>set(e.target.value)}><option value="scores">Scoring</option><option value="hcp">Handicap</option><option value="birds">Birdies</option></select></div>
- <Chart data={weekly} bars={mode==='birds'} series={mode==='scores'?[['mean','Gross'],['net','Net']]:mode==='hcp'?[['hcp','Average after play']]:[['birdies','Birdies']]}/>
- <small>{mode==='hcp'?'Established handicaps of golfers who played each date.':'Nine-hole rounds grouped by play date.'}</small></section>
+ <Chart data={weekly} click={r=>focus(r.date)} bars={mode==='birds'} series={mode==='scores'?[['mean','Gross'],['net','Net']]:mode==='hcp'?[['hcp','Average after play']]:[['birdies','Birdies']]}/>
+ <small>Select a date on the chart for round details. {mode==='hcp'?'Established handicaps of golfers who played each date.':'Nine-hole rounds grouped by play date.'}</small></section>
  <section><h2>Handicap distribution</h2><Chart data={distribution} bars series={[['count','Golfers']]}/><small>Includes approved provisional handicaps.</small></section></div>
+ {day&&<section><div className="toolbar"><h2>Rounds · {day}</h2><button onClick={()=>focus('')}>Close details</button></div>
+ <div className="scrollStats"><table><thead><tr>{['Player','Course','Gross','Net','Birdies','Handicap after'].map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>
+ {rows.filter(r=>r.date===day).sort((a,b)=>a.gross-b.gross).map(r=><tr key={r.id}><td><a href={round(r)}>{r.name} ↗</a></td><td>{r.course} {r.nine}</td><td>{r.gross}</td><td>{r.net??'—'}</td><td>{summary([r]).birdies??'—'}</td><td>{fmt(r.after,2)}</td></tr>)}</tbody></table></div></section>}
  {best&&<a className="bestRound" href={round(best)}><Trophy/><div><small>LOW ROUND · {best.date}</small><b>{best.name} · {best.course} {best.nine}</b></div><strong>{best.gross}</strong><ArrowUpRight/></a>}
  <div className="thirds">{['birdies','delta','points'].map(key=><section key={key}><h2>{metrics[key][0]}</h2><Ranking players={players} metric={key} short/><a className="deep" href={url('leaders',{metric:key})}>Full leaderboard →</a></section>)}</div>
  </>
@@ -193,19 +198,21 @@ function Comparison({a,b}){
 function Explorer({d,me}){
  const [team,setTeam]=useState(''),[flight,setFlight]=useState(''),[course,setCourse]=useState('')
  const [search,find]=useState(''),[sort,order]=useState('name')
+ const [nine,setNine]=useState('')
  const [metric,choose]=useState(Object.hasOwn(metrics,q.get('metric')||'')?q.get('metric'):'birdies')
- const season=q.get('season')||Object.keys(d.titles).at(-1)
+ const season=q.get('season')==='all'||Object.hasOwn(d.titles,q.get('season')||'')?q.get('season'):Object.keys(d.titles).at(-1)
  const career=season==='all'
  const rows=d.rows.filter(r=>career||r.season===season)
  const roster=career?Object.assign({},...Object.values(d.rosters)):d.rosters[season]||{}
  const names=unique([...Object.keys(roster),...rows.map(r=>r.name)])
- const player=[selected,me?.golfer,names[0]].find(n=>names.includes(n))
+ const player=[selected,me?.golfer,names.find(n=>rows.some(r=>r.name===n)),names[0]].find(n=>names.includes(n))
  const other=names.find(n=>n!==player&&n===q.get('other'))||names.find(n=>n!==player)
- const filtered=page==='leaders'?rows.filter(r=>(!team||String(r.team)===team)&&(!flight||r.flight===flight)&&(!course||r.course===course)):rows
+ const cutoff=d.cutoffs?.[season]||league.weeks[0].iso
+ const filtered=page==='leaders'?rows.filter(r=>(!team||String(r.team)===team)&&(!flight||r.flight===flight)&&(!course||r.course===course)&&(!nine||r.nine===nine)):rows
  const people=names.map(name=>{
  const own=filtered.filter(r=>r.name===name)
  const last=own.at(-1)
- const recent=d.rows.filter(r=>r.name===name&&(last?r.id<=last.id:career||r.date<league.weeks[0].iso)).slice(-8)
+ const recent=d.rows.filter(r=>r.name===name&&(last?r.id<=last.id:career||r.date<cutoff)).slice(-8)
  const info=roster[name]||{}
  const stats=summary(own)
  return {...stats,name,team:info.team||last?.team,flight:info.flight||last?.flight,recent,end:stats.end??recent.at(-1)?.after??info.start}
@@ -241,11 +248,11 @@ function Explorer({d,me}){
  {page==='golfers'&&p&&<Player p={p} formula={d.formulas[p.recent.at(-1)?.season]||league.rules}/>}
  {page==='compare'&&<Comparison a={p} b={people.find(x=>x.name===other)}/>}
  {page==='leaders'&&<section><h2>{metrics[metric][0]}</h2>
- <div className="toolbar"><Pick label="Statistic" value={metric} options={Object.fromEntries(Object.entries(metrics).map(([k,v])=>[k,v[0]]))} onChange={choose}/>{filters}<Pick label="Course" value={course} options={{'':'All courses',...choices(unique(rows.map(r=>r.course)))}} onChange={setCourse}/></div>
+ <div className="toolbar"><Pick label="Statistic" value={metric} options={Object.fromEntries(Object.entries(metrics).map(([k,v])=>[k,v[0]]))} onChange={choose}/>{filters}<Pick label="Course" value={course} options={{'':'All courses',...choices(unique(rows.map(r=>r.course)))}} onChange={setCourse}/><Pick label="Nine" value={nine} options={{'':'Both nines',Front:'Front',Back:'Back'}} onChange={setNine}/></div>
  <p>Rates, averages and handicap improvement require three qualifying rounds. Negative handicap change means improvement. Sub points count for the team represented.</p>
  <Ranking players={people} metric={metric}/></section>}
  {page==='courses'&&rows.length>0&&<Courses rows={rows} names={names}/>}
- {page==='round'&&<Card r={d.rows.find(r=>r.id===Number(q.get('id'))&&r.name===selected)}/>}
+ {page==='round'&&<Card r={d.rows.find(r=>r.date===q.get('date')&&r.season===q.get('record')&&r.name===selected)}/>}
  <footer>Regular season only · Birdies and other hole stats use complete hole-by-hole scorecards. Imported rounds use the current formula.</footer>
  </div>
 }

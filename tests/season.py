@@ -43,6 +43,11 @@ for w in (1,2,3):
             d=dict(detail=i==0,gross=['45','46'],points=['10','8'],holes=[['4','5']]*9)
             if w==2 and a==1:d['exception']=['weather','absent0','late1','normal'][i]
             body=s.Change(version=0,username='office_test',subs=['',''],players=[p['left']['name'],p['right']['name']],draft=d)
+            if w==1 and a==1 and i==0:
+                sub=game['available'][0]['name']
+                change=body.model_copy(update=dict(subs=(sub,''),draft=s.Draft(detail=False,gross=['',''],points=['',''],holes=[['','']]*9)))
+                body.version=s.edit(w,a,i,change,req)
+                body.subs=(sub,'')
             s.edit(w,a,i,body,req)
     act('finalize',week=w)
     blocked(lambda:s.edit(w,a,i,body,req))
@@ -58,6 +63,18 @@ for winner in top:
     except HTTPException as e:
         if 'winner among' not in e.detail:raise
 assert sum(t['points'] for t in league()['championship']['teams'])==50
+from insights import stats
+official=stats(req,Response(),False)
+assert any(r.get('sub') and r['name']==sub and r['team']==1 and r['gross']==36 for r in official['rows'])
+assert len(official['rows'])==141  # 144 regular slots, 4 missed, 1 import, no championship
+assert sum('holes' in r for r in official['rows'])==34
+preview=stats(req,Response(),True)
+assert len(preview['rows'])==1440 and len(preview['titles'])==2
+for row in preview['rows']:
+    assert len(row['holes'])==9 and row['gross']==sum(map(int,row['holes']))
+    assert row['net']==row['gross']-row['hcp']
+assert stats(req,Response(),False)==official
+print('Verified scorecard coverage, excluded championships and isolated 1,440 sample rounds.')
 act('reopen',week=3,reason='Check recalculation')
 assert league()['championship'] is None
 act('finalize',week=3)

@@ -41,6 +41,7 @@ def official(c):
     formulas={}
     rosters={}
     titles={}
+    cutoffs={}
     rows=[]
     for r in c.execute(text("SELECT g.name,i.* FROM imported_rounds i JOIN golfers g ON g.id=i.golfer")):
         key='import-'+str(r.played.year)
@@ -52,6 +53,7 @@ def official(c):
         rosters[s.key]=members(s.definition)
         formulas[s.key]=s.definition['rules']
         titles[s.key]=s.definition['title']
+        cutoffs[s.key]=s.definition['weeks'][0]['date']
         for final in c.execute(text("SELECT result FROM finals WHERE season=:s ORDER BY week"),dict(s=s.key)).scalars():
             for game in final['games']:
                 start=0 if game['nine']=='Front' else 9
@@ -64,7 +66,7 @@ def official(c):
                         rows.append(dict(p,season=s.key,week=final['week'],date=final['date'],team=game['b' if j else 'a'],
                                          flight=meta['flight'],course=game['course'],nine=game['nine'],
                                          opponent=pair[1-j]['name'],par=card['par'][start:start+9],rank=card['rank'][start:start+9]))
-    return dict(rows=enrich(rows,formulas),rosters=rosters,titles=titles,formulas=formulas,sample=False)
+    return dict(rows=enrich(rows,formulas),rosters=rosters,titles=titles,formulas=formulas,cutoffs=cutoffs,sample=False)
 
 
 @lru_cache(maxsize=1)

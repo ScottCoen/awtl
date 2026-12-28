@@ -1,13 +1,12 @@
-import {Stats} from './Stats'
 import {Office} from './Office'
 import {Reports,Standings} from './Reports'
 import {Dashboard} from './Dashboard'
 import {league} from './league'
 import {Weekly} from './Weekly'
 import {Account,useMe} from './Account'
-import React, {useState} from 'react'
+import React, {lazy} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ChartColumn, House, CalendarDays, Trophy, Ellipsis, MapPin, Clock3, Users, Megaphone, ChevronRight, Menu, CloudLightning} from 'lucide-react'
+import {ChartColumn, TrendingUp, House, CalendarDays, Trophy, Ellipsis, MapPin, Clock3, Users, Megaphone, ChevronRight, Menu, CloudLightning} from 'lucide-react'
 import './style.css'
 import Scores from './Scores'
 import {useGame,playing} from './Shared'
@@ -15,8 +14,9 @@ import {useGame,playing} from './Shared'
 import {Matchup,Teams,lineup} from './Matchup'
 import Schedule, {weeks} from './Schedule'
 
+const Stats=lazy(()=>import('./Stats').then(m=>({default:m.Stats})))
 const links = ['Home','Schedule','Results','Standings','Stats','More']
-const icons = [House,CalendarDays,ChartColumn,Trophy,ChartColumn,Ellipsis]
+const icons = [House,CalendarDays,ChartColumn,Trophy,TrendingUp,Ellipsis]
 
 
 import pages from './pages.json'
@@ -51,7 +51,7 @@ function App(){
  </div></header>
  <main className="wrap">
   {(page==="Home"||page==="Opening night details")&&league.notices.map((n,i)=><section key={i}><h2>{n.urgent?"Important · ":""}{n.title}</h2><p>{n.message}</p></section>)}
- {stats?<Stats me={me}/>:page==="Home"?<Dashboard me={me} w={week}/>:<div className="page">
+ {stats?<React.Suspense fallback={<p>Loading stats…</p>}><Stats me={me}/></React.Suspense>:page==="Home"?<Dashboard me={me} w={week}/>:<div className="page">
  {!access&&<a className="crumb" href={href('Home')}>← Dashboard</a>} {page==='Matchup'&&<a className="crumb" href={href('Schedule')}> / Schedule</a>}
  <div className="welcome"><h1>{page==='Opening night details'?'Announcements':page}</h1></div>
  <section>

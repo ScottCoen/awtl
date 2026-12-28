@@ -2,6 +2,7 @@ import os
 import json
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi import Request
+from fastapi.middleware.gzip import GZipMiddleware
 from urllib.parse import quote
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -9,6 +10,7 @@ from sqlalchemy import create_engine, URL, text
 from sqlalchemy.exc import SQLAlchemyError
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(GZipMiddleware,minimum_size=2000,compresslevel=4)
 db = create_engine(URL.create("postgresql+psycopg", username="league",
     password=os.environ["POSTGRESQL_PASSWORD"], host=os.getenv("DB_HOST", "postgres"),
     database="league"), pool_pre_ping=True, connect_args={"connect_timeout": 3})
