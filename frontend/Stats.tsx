@@ -73,15 +73,16 @@ function Scores({recent}){
  return <div className="scoreTiles">{recent.map((r,i)=>{
  const counted=indices.includes(i)
  const why=recent.length<3?'Provisional':counted?'Counts':recent.length===8&&i===recent.findIndex(x=>x.gross===Math.min(...recent.map(x=>x.gross)))?'Low excluded':'High excluded'
- return <a key={r.id} href={round(r)} className={counted?'counts':''} title={label(r)+' · '+why} aria-label={label(r)+' · '+why}>{r.gross}<small>{recent.length===8&&!i?'Next':counted?'✓':recent.length<3?'P':'×'}</small></a>
- })}</div>
+ const description=label(r)+' · '+why+(recent.length===8&&i===0?' · Drops out after the next eligible round':'')
+ return <a key={r.id} href={round(r)} className={counted?'counts':''} title={description} aria-label={description}>{r.gross}<small>{counted?'✓':recent.length<3?'P':'×'}</small></a>
+ })}{recent.length===8&&<small className="dropNote"><span aria-hidden="true">↑</span> Drops out next</small>}</div>
 }
 function Breakdown({p,formula}){
  const used=p.recent.filter((_,i)=>p.recent.at(-1)?.counting.includes(i))
  const mean=avg(used.map(r=>r.gross))
  return <section><h2>Handicap calculation</h2><p>Latest eight eligible scores · oldest first</p><Scores recent={p.recent}/>
  <p>{mean==null?'Provisional · '+(3-p.recent.length)+' more rounds needed.':used.length+' scores count · ('+fmt(mean,4)+' − '+formula.base+') × '+formula.percent+'% = '+fmt(p.end,2)+' · Playing '+Math.sign(p.end)*Math.round(Math.abs(p.end))}</p>
- <small>✓ Counts · × Excluded · Next leaves after another round. Select a score to see the card.</small>
+ <small>✓ Counts · × Excluded · With eight scores, the next eligible round replaces the oldest score. Select a score to see the card.</small>
  {p.recent.length>0&&<details><summary>Try another score</summary><Projection recent={p.recent} formula={formula}/></details>}</section>
 }
 function Projection({recent,formula}){
@@ -232,7 +233,7 @@ function Explorer({d,me}){
  {sample&&<div className="sandbox">Sample data · Two fictional seasons. These results never affect league standings or handicaps.</div>}
  {!rows.length&&<section>No finalized rounds for this season. {league.key==='preview-2027'&&<a href={url('',{source:'sample',season:'2026'})}>Explore sample stats →</a>}</section>}
  {!page&&rows.length>0&&<Overview rows={rows} players={people}/>}
- {page==='recent'&&<section><h2>Last eight scores</h2><p>Oldest to newest, including carryover. <b className="green">✓ Counts</b> · × Excluded · P Provisional · Next drops out</p>
+ {page==='recent'&&<section><h2>Last eight scores</h2><p>Scores run from oldest to newest, including prior seasons. Once there are eight, the next eligible round replaces the leftmost score.<br/> <b className="green">✓ Counts</b> · × Excluded · P Provisional</p>
  <div className="toolbar"><label>Search<input type="search" placeholder="Find golfer" value={search} onChange={e=>find(e.target.value)}/></label>{filters}
  <Pick label="Sort" value={sort} options={{name:'Name',end:'Handicap',mean:'Average',delta:'Improvement'}} onChange={order}/>
  <button onClick={()=>{
