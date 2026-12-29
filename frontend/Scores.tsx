@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import {league} from './league'
 import {Gate} from './Account'
 import React,{useState} from 'react'
@@ -104,10 +105,10 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  const left=sum(completed.map(r=>r.total!))
  const right=completed.length*20-left
  return <div className="scoring">
- <a href={back}>← Team {m.a} vs Team {m.b} · View matchup</a>
+ <a href={back}>← {teamName(m.a)} vs {teamName(m.b)} · View matchup</a>
  <p>Week {w+1} · {date} · {m.course} · {m.nine} nine</p>
  <div className="board" aria-live="polite">
- <b>Team {m.a}<strong>{left}</strong></b><span>{completed.length}/4 complete<br/>{completed.length===4?'Final preview':'Completed pairs only'}</span><b>Team {m.b}<strong>{right}</strong></b></div>
+ <b>{teamName(m.a)}<strong>{left}</strong></b><span>{completed.length}/4 complete<br/>{completed.length===4?'Final preview':'Completed pairs only'}</span><b>{teamName(m.b)}<strong>{right}</strong></b></div>
  <div className="identity"><b>{game.username}</b><button disabled={dirty||busy!==-1} onClick={async()=>{await send('/api/logout',{});location.reload()}}>Sign out</button></div>
  <p role="status">{offline?'Connection lost. Retrying…':message||'Shared preview · Save each pair to sync with other phones.'}</p>
  <Audit game={game} m={m} w={w}/>
@@ -131,13 +132,13 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  {game.rights.manage.some(Boolean)&&<details className="swap"><summary>Change player / substitute</summary>
  {started(d)||started(game.pairs[i].draft)?<p>Players lock after score entry. Clear both scoring methods and save before changing players.</p>:<>
  <small>Choose an available off-week golfer from another matchup. Save the lineup before scoring.</small>
- {[original[i].left,original[i].right].map((p,j)=><label key={j}>Team {j?m.b:m.a}
+ {[original[i].left,original[i].right].map((p,j)=><label key={j}>{teamName(j?m.b:m.a)}
  <select disabled={!game.rights.manage[j]} value={pairs[i].subs[j]} onChange={e=>{
  const subs=[...pairs[i].subs];subs[j]=e.target.value
  stage(i,{...pairs[i],subs})
  }}>
  <option value="">{p.name} · Original</option>
- {game.pool.filter(sub=>sub.name===pairs[i].subs[j]||sub.name===game.pairs[i].subs[j]||game.available.some(a=>a.name===sub.name)&&!pairs.some(p=>p.subs.includes(sub.name))).map(sub=><option value={sub.name} key={sub.name}>{sub.name} · HCP {sub.hcp} · Team {sub.team}{sub.forward?' · Forward tees':''}</option>)}
+ {game.pool.filter(sub=>sub.name===pairs[i].subs[j]||sub.name===game.pairs[i].subs[j]||game.available.some(a=>a.name===sub.name)&&!pairs.some(p=>p.subs.includes(sub.name))).map(sub=><option value={sub.name} key={sub.name}>{sub.name} · HCP {sub.hcp} · {teamName(sub.team)}{sub.forward?' · Forward tees':''}</option>)}
  </select></label>)}</>}
  </details>}
  {pairs[i].subs.map((name,j)=>name&&<small key={j}>{name} replaces {j?original[i].right.name:original[i].left.name}</small>)}
@@ -150,7 +151,7 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  {players.map((p,j)=><optgroup label={p.name} key={j}><option value={'absent'+j}>{p.name} · No show</option><option value={'late'+j}>{p.name} · Late arrival</option></optgroup>)}</select></label>}
  {d.exception?.startsWith('late')&&<p>Enter the opponent’s gross and agreed hole points including forfeits.</p>}
  <div hidden={!!d.exception&&d.exception!=='normal'}><div className="methods">{['Quick entry','Hole by hole'].map((v,j)=><button key={v} aria-pressed={d.detail===!!j} onClick={()=>change({detail:!!j})}>{v}</button>)}</div></div>
- <div className="twins">{players.map((p,j)=><div key={p.name}><b>{p.name}</b><small>Team {j?m.b:m.a} · Flight {p.flight} · HCP {p.hcp}</small><small className={p.forward?'teeForward':''}>{p.forward?'Forward tees':'White tees'}</small></div>)}</div>
+ <div className="twins">{players.map((p,j)=><div key={p.name}><b>{p.name}</b><small>{teamName(j?m.b:m.a)} · Flight {p.flight} · HCP {p.hcp}</small><small className={p.forward?'teeForward':''}>{p.forward?'Forward tees':'White tees'}</small></div>)}</div>
  <p>{allocation(ranks,offset,pair.left,pair.right)}</p>
  {d.detail?<><small>Enter actual strokes. We subtract any strokes shown below a score when deciding who wins the hole. A pickup counts as 10 and loses to a holed 10.</small>
  <div className="holeLine"><b>Hole</b><b>{pair.left.name.split(' ')[0]}</b><b>{pair.right.name.split(' ')[0]}</b><b>Pts</b></div>

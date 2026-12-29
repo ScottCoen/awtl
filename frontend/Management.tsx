@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React,{useEffect,useState} from 'react'
 import {type Me,Gate,useMinimum} from './Account'
 import {send} from './Shared'
@@ -46,16 +47,16 @@ export function Management({me,initial}:{initial?:string,me?:Me|null}){
  <p>{users.length} accounts · {users.filter(u=>u.golfer).length} linked golfers</p>
  <input type="search" aria-label="Find user" placeholder="Find username, golfer or role" value={search} onChange={e=>filter(e.target.value)}/>
  {users.filter(u=>[u.username,u.golfer,u.role].join(' ').toLowerCase().includes(search.toLowerCase())).sort((a,b)=>b.id-a.id).map(u=>
- <details key={JSON.stringify(u)}><summary>@{u.username} · {u.role}{!u.enabled?' · Disabled':''}<small>{u.golfer?u.golfer+' · Team '+u.team:'Awaiting golfer link'}</small></summary>
+ <details key={JSON.stringify(u)}><summary>@{u.username} · {u.role}{!u.enabled?' · Disabled':''}<small>{u.golfer?u.golfer+' · '+teamName(u.team):'Awaiting golfer link'}</small></summary>
  <form onSubmit={e=>{e.preventDefault();const v=new FormData(e.currentTarget);apply('users/'+u.id,{golfer:v.get('golfer')||null,role:v.get('role'),enabled:v.has('enabled')})}}>
- <label>Linked golfer<select name="golfer" defaultValue={u.golfer||''}><option value="">Unlinked</option>{names.map((group,i)=><optgroup key={i} label={'Team '+(i+1)}>{group.split('|').map(g=><option key={g} value={g} disabled={users.some(other=>other.id!==u.id&&other.golfer===g)}>{g}</option>)}</optgroup>)}</select></label>
+ <label>Linked golfer<select name="golfer" defaultValue={u.golfer||''}><option value="">Unlinked</option>{names.map((group,i)=><optgroup key={i} label={teamName(i+1)}>{group.split('|').map(g=><option key={g} value={g} disabled={users.some(other=>other.id!==u.id&&other.golfer===g)}>{g}</option>)}</optgroup>)}</select></label>
  <label>Role<select name="role" defaultValue={u.role}>{['Admin','Captain','Vice Captain','Member'].map(r=><option key={r}>{r}</option>)}</select></label>
  <label className="enabled"><input type="checkbox" name="enabled" defaultChecked={u.enabled}/> Active account</label>
  <button className="primary" disabled={busy}>Save account</button></form></details>)}</>:admin&&tab==='Activity'?
  data.logs.map(l=><details key={l.id}><summary>{l.action} · {l.subject}<small>{l.who} · {new Date(l.recorded).toLocaleString()}</small></summary><pre>{JSON.stringify(l.details,null,2)}</pre></details>):
  <>
- {admin&&<label>Team<select value={t||1} onChange={e=>{choose(+e.target.value);notify('')}}>{names.map((_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>}
- <h2>Team {t}</h2>
+ {admin&&<label>Team<select value={t||1} onChange={e=>{choose(+e.target.value);notify('')}}>{names.map((_,i)=><option key={i} value={i+1}>{teamName(i+1)}</option>)}</select></label>}
+ <h2>{teamName(t)}</h2>
  <a href={'/lineups?team='+t} className="primary">Manage weekly lineups</a>
  {roster.map(g=><div key={g} className="row">{g}<small>{officers.find(u=>u.golfer===g)?.role||'Unlinked'}</small></div>)}
  {me.role==='Captain'&&<form key={JSON.stringify(officers)} onSubmit={e=>{e.preventDefault();apply('vice',{uid:Number(new FormData(e.currentTarget).get('uid'))||null},'POST')}}>

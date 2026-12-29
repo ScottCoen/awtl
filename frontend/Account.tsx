@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React,{useState,useEffect} from 'react'
 import {send} from './Shared'
 import {names} from './league'
@@ -41,7 +42,7 @@ export function Account({page,me}:{page:string,me?:Me|null}){
   if(!me)return <Gate/>
   return <div className="account"><div className="identity"><b>@{me.username}</b><button onClick={()=>run(async()=>{await send('/api/logout',{});location.replace('/login')})}>Sign out</button></div>
    <p>Your username appears in the scoring activity log.</p>
-   <h3>{me.role} · {me.golfer?me.golfer+' · Team '+me.team:'No golfer linked'}</h3>
+   <h3>{me.role} · {me.golfer?me.golfer+' · '+teamName(me.team):'No golfer linked'}</h3>
    {!me.golfer&&<p>Ask an administrator to link your username to a golfer.</p>}
    {me.eligible&&me.team&&<div><h3>My tees · {me.forward?'Forward':'White'}</h3><p>Applies to unfinalized matches, including when you sub.</p>
    <button disabled={busy} onClick={()=>run(async()=>{await send('/api/tees',{golfer:me.golfer,forward:!me.forward},'PUT');location.reload()})}>Switch to {me.forward?'white':'forward'} tees</button></div>}

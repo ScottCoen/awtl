@@ -32,7 +32,7 @@ def notify_opening(c,w,m,body,player):
     team=game['b'] if body.side else m
     day=ctx().data['weeks'][w-1]['iso']
     tee=game['first' if body.pair<2 else 'second']
-    enqueue(c,f'White Tee League · Substitute needed for Team {team}',
+    enqueue(c,f'White Tee League · Substitute needed for {store.team_label(team)}',
             f'{player} needs coverage on {day} at {tee}, {game["course"]}, {game["nine"]} nine.\n{body.note}\nOpen the substitute board to claim this spot.',names)
 
 def enabled():
@@ -125,7 +125,7 @@ def reports(request:Request,response:Response):
         seasons=[]
         for s in c.execute(text("SELECT * FROM seasons WHERE status!='Draft' ORDER BY created DESC")):
             weeks=c.execute(text('SELECT result FROM finals WHERE season=:k ORDER BY week'),dict(k=s.key)).scalars().all()
-            seasons.append(dict(title=s.definition['title'],key=s.key,teams=s.definition['teams'],weeks=weeks,
+            seasons.append(dict(title=s.definition['title'],key=s.key,teams=s.definition['teams'],captains=s.definition['captains'],weeks=weeks,
                                 standings=standings(s.definition,weeks),championship=s.championship))
         return dict(rounds=store.past(c),seasons=seasons,me=u.golfer)
 
@@ -217,7 +217,7 @@ def finalize(c,user,w):
                             p['holes']=[h[j] for h in draft['holes']]
                     game['pairs'].append(result_pair)
                 except ValueError as e:
-                    fail(f"Team {a} vs {m['b']}, pair {i+1}: {e}")
+                    fail(f"{store.team_label(a)} vs {store.team_label(m['b'])}, pair {i+1}: {e}")
             result['games'].append(game)
     else:
         result['cancelled']=True
@@ -321,7 +321,7 @@ def manage(action:str,body:dict,request:Request):
                 leader=result['teams'][0]
                 tie=[r['team'] for r in result['teams'] if (r['net'],r['points'])==(leader['net'],leader['points'])]
                 winner=tie[0] if len(tie)==1 else body.get('winner')
-                check(winner in tie,'Record the coin flip winner among teams '+str(tie))
+                check(winner in tie,'Record the coin flip winner among '+', '.join(store.team_label(t) for t in tie))
                 result.update(winner=winner,decision=body.get('decision',''),course=body['course'],date=body['date'])
                 check(body['course'] in d['cards'] and date.fromisoformat(body['date'])>date.fromisoformat(d['weeks'][-1]['iso']),'Select course and a date after regular play.')
                 app.log(c,u,'Championship result',ctx().key,dict(prior=d.get('championship'),result=result))
@@ -349,7 +349,7 @@ def manage(action:str,body:dict,request:Request):
                         for i,g in enumerate(app.groups(w,m['a'],pool)):
                             subs=states.get((m['a'],i),{}).get('subs',['',''])
                             recipients={subs[0] or g['left']['name'],subs[1] or g['right']['name']}
-                            enqueue(c,'White Tee League reminder',f"{d['iso']} · {m['course']} · {m['nine']} nine · {g['time']} · Team {m['a']} vs Team {m['b']}",recipients)
+                            enqueue(c,'White Tee League reminder',f"{d['iso']} · {m['course']} · {m['nine']} nine · {g['time']} · {store.team_label(m['a'])} vs {store.team_label(m['b'])}",recipients)
             elif action=='send':
                 out['message']=dispatch(c)
             elif action=='discard':

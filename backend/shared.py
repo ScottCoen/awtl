@@ -507,7 +507,7 @@ def delegate(body:Delegate,request:Request):
         c.execute(text("UPDATE scorers SET role='Member' WHERE role='Vice Captain' AND linked=ANY(:members)"),dict(members=members))
         if body.uid is not None:
             c.execute(text("UPDATE scorers SET role='Vice Captain' WHERE id=:id"),dict(id=body.uid))
-        log(c,u,'Vice captain','Team '+str(t),dict(golfer=candidate if body.uid is not None else None))
+        log(c,u,'Vice captain',seasons.team_label(t),dict(golfer=candidate if body.uid is not None else None))
 
 class Rotation(BaseModel):
     golfer:str
@@ -534,7 +534,7 @@ def rotate_one(c,w,team,body,u):
         raise HTTPException(409,'Rotation locked by saved match history, an active sub assignment or an open request.')
     c.execute(text("""INSERT INTO rotation VALUES(:s,:w,:t,:g) ON CONFLICT(season,week,team)
         DO UPDATE SET golfer=excluded.golfer"""),dict(s=ctx().key,w=w,t=team,g=body.golfer))
-    log(c,u,'Rotation','Team '+str(team),dict(week=w,off=body.golfer,previous=old))
+    log(c,u,'Rotation',seasons.team_label(team),dict(week=w,off=body.golfer,previous=old))
 
 @router.get('/info')
 def info():

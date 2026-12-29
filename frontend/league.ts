@@ -2,6 +2,19 @@ export type Player={forward:boolean,name:string,full:number,hcp:number,flight:st
 export type Match={a:number,b:number,course:string,nine:string,first:string,second:string}
 export const league=(window as any).league
 export const weeks:{date:string,day:string,iso:string,handicaps:Record<string,number>,matches:Match[],off:string[],forward:string[],final:boolean,cancelled:boolean}[]=league.weeks
+
+export function teamName(id:number|string|null|undefined,captains:Record<string,string>=league.captains||{}){
+ if(!id)return 'Unassigned'
+ const name=captains[id]?.trim()
+ if(!name)return 'Team '+id
+ const surname=(s:string)=>s.trim().split(/\s+/).at(-1)!
+ const initial=(s:string)=>s.trim().charAt(0).toUpperCase()
+ const last=surname(name)
+ const matches=Object.values(captains).filter(n=>n&&surname(n).toLowerCase()===last.toLowerCase())
+ if(matches.length===1)return 'Team '+last
+ const duplicate=matches.filter(n=>initial(n)===initial(name)).length>1
+ return 'Team '+initial(name)+'. '+last+(duplicate?' (#'+id+')':'')
+}
 export const cards=league.cards
 export const names:string[]=league.teams.map(t=>t.map(p=>p.name).join('|'))
 export function roster(team:number,w:number,mode=0):Player[]{

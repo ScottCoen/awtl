@@ -2,7 +2,7 @@
 .page:has(.matchday){max-width:1160px}
 .scoring a{color:#125785;text-decoration:underline}
 .board,.stripe{display:flex;justify-content:space-between;align-items:center;background:#092451;color:white;padding:16px;border-radius:14px}
-.board{text-align:center}
+.board{text-align:center;gap:6px}.board>b{flex:1;min-width:0;overflow-wrap:anywhere}.board>span{max-width:38%}
 .board strong{display:block;font-size:32px}
 .board span,.scoring small,.scoring [role=status]{font-size:15px}
 .scoring article{margin-bottom:22px;border:1px solid #bbcee3;border-radius:13px;padding:16px;overflow:hidden}

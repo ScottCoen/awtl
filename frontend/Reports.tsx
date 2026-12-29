@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React,{useState,useEffect} from 'react'
 import {league} from './league'
 import {Gate} from './Account'
@@ -8,10 +9,10 @@ function hcp(scores:number[]){
  const valid=recent.length===8?recent.slice(1,-1):recent.slice(0,[0,0,0,2,3,4,4,5][recent.length])
  return ((valid.reduce((a,b)=>a+b)/valid.length-league.rules.base)*league.rules.percent/100).toFixed(2)
 }
-export function Standings({rows=league.standings,team=0}){
+export function Standings({rows=league.standings,team=0,captains=league.captains}){
  return <div className="standings"><p>Official points through {rows[0]?.played||0} completed weeks. Equal totals use head-to-head points and then low-net match points.</p>
  <table><thead><tr><th>Rank</th><th>Team</th><th>Played</th><th>Points</th></tr></thead>
- <tbody>{rows.map((r,i)=><tr key={r.team} className={(r.team===team?'mine ':'')+(i===3?'cut':'')}><td>{r.tie?'T'+(rows.findIndex(x=>x.points===r.points&&x.head===r.head&&x.bonus===r.bonus)+1):i+1}</td><td>Team {r.team}{r.team===team?' · You':''}</td><td>{r.played}</td><td>{r.points}</td></tr>)}</tbody></table>
+ <tbody>{rows.map((r,i)=><tr key={r.team} className={(r.team===team?'mine ':'')+(i===3?'cut':'')}><td>{r.tie?'T'+(rows.findIndex(x=>x.points===r.points&&x.head===r.head&&x.bonus===r.bonus)+1):i+1}</td><td>{teamName(r.team,captains)}{r.team===team?' · You':''}</td><td>{r.played}</td><td>{r.points}</td></tr>)}</tbody></table>
  <small>Top four qualify. Unresolved ties at the cutoff require a recorded coin flip.</small>
  <a className="row" href="/history">Championship and past seasons →</a></div>
 }
@@ -57,12 +58,12 @@ export function Reports({simulator=false}){
  {!simulator&&current&&<>
  <h3>Season archive</h3>
  <select aria-label="Season archive" value={idx} onChange={e=>select(+e.target.value)}>{data.seasons.map((s,i)=><option key={s.key} value={i}>{s.title}</option>)}</select>
- <Standings rows={current.standings}/>
- {championship&&<><h3>Champion · Team {championship.winner}</h3>
- {championship.teams.map(t=><p key={t.team}>Team {t.team} · {t.points} points · {t.net} net</p>)}
- {championship.flights.map((flight,i)=><details key={i}><summary>Flight {'ABCDE'[i]}</summary>{flight.map(p=><p key={p.name}>{p.name} · Team {p.team} · {p.gross} gross − {p.hcp} = {p.net} net · {p.points} pts</p>)}</details>)}</>}
- <details><summary>Season rosters</summary>{current.teams.map((t,i)=><p key={i}>Team {i+1} · {t.map(p=>p.name).join(', ')}</p>)}</details>
- {current.weeks.map(w=><details key={w.week}><summary>Week {w.week} · {w.date}{w.cancelled?' · Canceled':''}</summary>{w.games.map(g=><article key={g.a}><h3>Team {g.a} vs {g.b} · {g.course}</h3>{g.pairs.map((pair,i)=><p key={i}>{pair.map(p=>p.name+' · '+(p.gross??'—')+' gross · HCP '+p.hcp+' · '+p.points+' pts').join(' / ')}</p>)}</article>)}</details>)}
+ <Standings rows={current.standings} captains={current.captains}/>
+ {championship&&<><h3>Champion · {teamName(championship.winner,current.captains)}</h3>
+ {championship.teams.map(t=><p key={t.team}>{teamName(t.team,current.captains)} · {t.points} points · {t.net} net</p>)}
+ {championship.flights.map((flight,i)=><details key={i}><summary>Flight {'ABCDE'[i]}</summary>{flight.map(p=><p key={p.name}>{p.name} · {teamName(p.team,current.captains)} · {p.gross} gross − {p.hcp} = {p.net} net · {p.points} pts</p>)}</details>)}</>}
+ <details><summary>Season rosters</summary>{current.teams.map((t,i)=><p key={i}>{teamName(i+1,current.captains)} · {t.map(p=>p.name).join(', ')}</p>)}</details>
+ {current.weeks.map(w=><details key={w.week}><summary>Week {w.week} · {w.date}{w.cancelled?' · Canceled':''}</summary>{w.games.map(g=><article key={g.a}><h3>{teamName(g.a,current.captains)} vs {teamName(g.b,current.captains)} · {g.course}</h3>{g.pairs.map((pair,i)=><p key={i}>{pair.map(p=>p.name+' · '+(p.gross??'—')+' gross · HCP '+p.hcp+' · '+p.points+' pts').join(' / ')}</p>)}</article>)}</details>)}
  </>}
  </div>
 }

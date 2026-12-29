@@ -2,6 +2,18 @@
 from decimal import Decimal, ROUND_HALF_UP
 from collections import defaultdict
 
+def team_name(team,captains):
+    name=captains.get(str(team),'').strip()
+    if not name:
+        return f'Team {team}'
+    last=name.split()[-1]
+    matches=[n.strip() for n in captains.values() if n.strip() and n.split()[-1].lower()==last.lower()]
+    if len(matches)==1:
+        return 'Team '+last
+    first=name[0].upper()
+    suffix=f' (#{team})' if sum(n[0].upper()==first for n in matches)>1 else ''
+    return f'Team {first}. {last}{suffix}'
+
 def playing(value):
     return int(Decimal(str(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 

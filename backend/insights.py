@@ -40,6 +40,7 @@ def official(c):
     d=seasons.ctx().data
     formulas={}
     rosters={}
+    captains={}
     titles={}
     cutoffs={}
     rows=[]
@@ -51,6 +52,7 @@ def official(c):
                          course=r.course or 'Unknown',season=key))
     for s in c.execute(text("SELECT key,definition FROM seasons WHERE status!='Draft' ORDER BY created")):
         rosters[s.key]=members(s.definition)
+        captains[s.key]=s.definition['captains']
         formulas[s.key]=s.definition['rules']
         titles[s.key]=s.definition['title']
         cutoffs[s.key]=s.definition['weeks'][0]['date']
@@ -66,7 +68,7 @@ def official(c):
                         rows.append(dict(p,season=s.key,week=final['week'],date=final['date'],team=game['b' if j else 'a'],
                                          flight=meta['flight'],course=game['course'],nine=game['nine'],
                                          opponent=pair[1-j]['name'],par=card['par'][start:start+9],rank=card['rank'][start:start+9]))
-    return dict(rows=enrich(rows,formulas),rosters=rosters,titles=titles,formulas=formulas,cutoffs=cutoffs,sample=False)
+    return dict(rows=enrich(rows,formulas),rosters=rosters,captains=captains,titles=titles,formulas=formulas,cutoffs=cutoffs,sample=False)
 
 
 @lru_cache(maxsize=1)
@@ -123,7 +125,8 @@ def samples():
                                          course=course,nine=nine,opponent=pair[1-j]['name'],par=par,rank=ranks,holes=columns[j]))
             order=[order[0],order[-1],*order[1:-1]]
     formulas={k:d['rules'] for k in titles}
-    return dict(rows=enrich(rows,formulas),rosters={k:roster for k in titles},titles=titles,formulas=formulas,sample=True)
+    captains={k:{str(i):team[0]['name'] for i,team in enumerate(d['teams'],1)} for k in titles}
+    return dict(rows=enrich(rows,formulas),rosters={k:roster for k in titles},titles=titles,captains=captains,formulas=formulas,sample=True)
 
 
 @router.get('/stats')

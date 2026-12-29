@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React,{useEffect,useState} from 'react'
 import {ResponsiveContainer,LineChart,Line,BarChart,Bar,Tooltip,CartesianGrid,XAxis,YAxis,Legend} from 'recharts'
 import {Activity,Flag,Target,Trophy,TrendingDown,Printer,ArrowUpRight} from 'lucide-react'
@@ -157,13 +158,13 @@ function Player({p,formula}){
  })}<a className="deep" href={url('courses',{player:p.name})}>Explore hole performance →</a></section></div>
  <section><div className="toolbar"><h2>Round history</h2><a className="deep" href={url('compare',{player:p.name})}>Compare golfers →</a></div>
  <div className="scrollStats"><table><thead><tr>{['Date','Course','Opponent','Gross','Playing HCP','Net','Points','HCP after'].map(x=><th key={x}>{x}</th>)}</tr></thead>
- <tbody>{[...p.rows].reverse().map(r=><tr key={r.id}><td><a href={round(r)}>{r.date} ↗</a></td><td>{r.course} {r.nine}{r.sub?' · Sub for Team '+r.team:''}</td><td>{r.opponent||'—'}</td><td>{r.gross}</td><td>{r.hcp??'—'}</td><td>{r.net??'—'}</td><td>{r.points??'—'}</td><td>{fmt(r.after,2)}</td></tr>)}</tbody></table></div></section></>
+ <tbody>{[...p.rows].reverse().map(r=><tr key={r.id}><td><a href={round(r)}>{r.date} ↗</a></td><td>{r.course} {r.nine}{r.sub?' · Sub for '+r.team:''}</td><td>{r.opponent||'—'}</td><td>{r.gross}</td><td>{r.hcp??'—'}</td><td>{r.net??'—'}</td><td>{r.points??'—'}</td><td>{fmt(r.after,2)}</td></tr>)}</tbody></table></div></section></>
 }
 function Card({r}){
  if(!r)return <section>Round unavailable.</section>
  const scores=holes([r])
  return <section><a href={profile(r.name)}>← {r.name}</a><h2>{r.date} · {r.course} {r.nine}</h2>
- <p>{r.team?'Team '+r.team:''} {r.sub?' · Substitute':''} {r.opponent&&<> · vs <a href={profile(r.opponent)}>{r.opponent}</a></>}</p>
+ <p>{r.team||''} {r.sub?' · Substitute':''} {r.opponent&&<> · vs <a href={profile(r.opponent)}>{r.opponent}</a></>}</p>
  <p>Gross <b>{r.gross}</b> · Playing handicap <b>{r.hcp??'—'}</b> · Net <b>{r.net??'—'}</b> · Points <b>{r.points??'—'}</b></p>
  {scores.length?<div className="scrollStats"><table><tbody>{[['Hole','n'],['Par','par'],['Strokes','strokes'],['To par','diff']].map(([title,key])=><tr key={key}><th>{title}</th>{scores.map((h,i)=><td className={key==='diff'?(h.diff<0?'under':h.diff>0?'over':''):''} key={i}>{key==='diff'?signed(h.diff):key==='strokes'&&r.holes[i]==='P'?'P':h[key]}</td>)}</tr>)}</tbody></table></div>:<p>Gross only · No hole statistics recorded.</p>}
  <p>Handicap after round · {fmt(r.after,2)}</p></section>
@@ -203,8 +204,10 @@ function Explorer({d,me}){
  const [metric,choose]=useState(Object.hasOwn(metrics,q.get('metric')||'')?q.get('metric'):'birdies')
  const season=q.get('season')==='all'||Object.hasOwn(d.titles,q.get('season')||'')?q.get('season'):Object.keys(d.titles).at(-1)
  const career=season==='all'
- const rows=d.rows.filter(r=>career||r.season===season)
- const roster=career?Object.assign({},...Object.values(d.rosters)):d.rosters[season]||{}
+ const display=(id,key)=>!id?'':!d.captains[key]&&!/^\d+$/.test(String(id))?String(id):teamName(id,d.captains[key]||{})
+ const history=d.rows.map(r=>({...r,team:display(r.team,r.season)}))
+ const rows=history.filter(r=>career||r.season===season)
+ const roster=Object.fromEntries(Object.entries(d.rosters).filter(([key])=>career||key===season).flatMap(([key,players])=>Object.entries(players).map(([n,p])=>[n,{...p,team:display(p.team,key)}])))
  const names=unique([...Object.keys(roster),...rows.map(r=>r.name)])
  const player=[selected,me?.golfer,names.find(n=>rows.some(r=>r.name===n)),names[0]].find(n=>names.includes(n))
  const other=names.find(n=>n!==player&&n===q.get('other'))||names.find(n=>n!==player)
@@ -221,7 +224,7 @@ function Explorer({d,me}){
  const p=people.find(x=>x.name===player)
  const list=people.filter(p=>(!team||String(p.team)===team)&&(!flight||flight===p.flight)&&p.name.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):(a[sort]??Infinity)-(b[sort]??Infinity))
  const jump=(opts)=>location.assign(url(page,opts))
- const filters=<><Pick label="Team" value={team} options={{'':'All teams',...Object.fromEntries(unique([...values(people,'team'),...values(rows,'team')].map(String)).map(x=>[x,'Team '+x]))}} onChange={setTeam}/>
+ const filters=<><Pick label="Team" value={team} options={{'':'All teams',...Object.fromEntries(unique([...values(people,'team'),...values(rows,'team')].map(String)).map(x=>[x,x]))}} onChange={setTeam}/>
  <Pick label="Flight" value={flight} options={{'':'All flights',...choices(['A','B','C','D','E'])}} onChange={setFlight}/></>
  return <div className="insights">
  <div className="statTop"><div><small>WHITE TEE LEAGUE</small><h1>League stats</h1></div>
@@ -242,7 +245,7 @@ function Explorer({d,me}){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='last-eight.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
  }}>Export CSV</button></div>
  <div className="recentList"><div className="recentLine title"><b>Golfer</b><b>Handicap</b><b>Change</b><b>Eligible rounds →</b></div>
- {list.map(x=><div className="recentLine" key={x.name}><a href={profile(x.name)}>{x.name}<small>{x.team?'Team '+x.team:''} {x.flight&&' · '+x.flight+' flight'}</small></a><b>{fmt(x.end,2)}<small>{x.end!=null?'Plays '+Math.sign(x.end)*Math.round(Math.abs(x.end)):''}</small></b><span className={x.delta<0?'green':''}>{signed(x.delta)}</span><Scores recent={x.recent}/></div>)}</div></section>}
+ {list.map(x=><div className="recentLine" key={x.name}><a href={profile(x.name)}>{x.name}<small>{x.team||''} {x.flight&&' · '+x.flight+' flight'}</small></a><b>{fmt(x.end,2)}<small>{x.end!=null?'Plays '+Math.sign(x.end)*Math.round(Math.abs(x.end)):''}</small></b><span className={x.delta<0?'green':''}>{signed(x.delta)}</span><Scores recent={x.recent}/></div>)}</div></section>}
  {['golfers','compare'].includes(page)&&p&&<section className="toolbar"><h2>{page==='compare'?'Compare golfers':p.name+(p.flight?' · Flight '+p.flight:'')}</h2>
  <Pick label="Golfer" value={player} options={choices(names)} onChange={player=>jump({player,other})}/>
  {page==='compare'&&<Pick label="Opponent" value={other} options={choices(names.filter(n=>n!==player))} onChange={other=>jump({player,other})}/>}</section>}
@@ -253,7 +256,7 @@ function Explorer({d,me}){
  <p>Rates, averages and handicap improvement require three qualifying rounds. Negative handicap change means improvement. Sub points count for the team represented.</p>
  <Ranking players={people} metric={metric}/></section>}
  {page==='courses'&&rows.length>0&&<Courses rows={rows} names={names}/>}
- {page==='round'&&<Card r={d.rows.find(r=>r.date===q.get('date')&&r.season===q.get('record')&&r.name===selected)}/>}
+ {page==='round'&&<Card r={history.find(r=>r.date===q.get('date')&&r.season===q.get('record')&&r.name===selected)}/>}
  <footer>Regular season only · Birdies and other hole stats use complete hole-by-hole scorecards. Imported rounds use the current formula.</footer>
  </div>
 }

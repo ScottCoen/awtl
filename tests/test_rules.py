@@ -2,9 +2,16 @@ from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"backend"))
-from rules import championship, handicap, playing, score
+from rules import team_name, championship, handicap, playing, score
 
 class TestRules(unittest.TestCase):
+    def test_team_names(self):
+        c={'1':'Terry Smith','2':'Maya Clark','3':'Alex Smith','4':'Tony Smith'}
+        self.assertEqual(team_name(2,c),'Team Clark')
+        self.assertEqual(team_name(5,c),'Team 5')
+        self.assertEqual(team_name(1,c),'Team T. Smith (#1)')
+        self.assertEqual(team_name(3,c),'Team A. Smith')
+
     def test_flights(self):
         teams=[[dict(name=f"{t}{f}",full=t+0.5) for f in range(5)] for t in range(4)]
         for nets,expected in [([35,36,36,38],[4,2.5,2.5,1]),([34,34,34,37],[3,3,3,1]),([36]*4,[2.5]*4)]:

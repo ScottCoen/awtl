@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React,{useState,useEffect} from 'react'
 import {Gate,returnLink} from './Account'
 import {weeks,lineup,names,league} from './league'
@@ -70,13 +71,13 @@ function Results({w,data}:Props){
  {sample&&<p className="exampleNote">Illustrative scores · Unsaved</p>}
  <div className="metrics"><span>Reported<b>{posted.length} / {list.length}</b></span><span>Low gross<b>{low('Gross')}</b></span><span>Low net<b>{low('Net')}</b></span></div>
  <div className="tools"><input type="search" aria-label="Search golfer" placeholder="Find a golfer" value={query} onChange={e=>search(e.target.value)}/>
- <select aria-label="Team" value={team} onChange={e=>filter(+e.target.value)}><option value={0}>All teams</option>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select>
+ <select aria-label="Team" value={team} onChange={e=>filter(+e.target.value)}><option value={0}>All teams</option>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>{teamName(i+1)}</option>)}</select>
  <select aria-label="Sort results" value={sort} onChange={e=>order(e.target.value)}>{['Team','Name','Gross','Net','Points'].map(x=><option key={x} value={x}>By {x.toLowerCase()}</option>)}</select></div>
  <small>Dash = pending · Select a golfer for details.</small>
  {!list.length&&<p>No matching golfers.</p>}
  <div className="scoreRow titleRow"><span>Golfer</span><span>HCP</span><span>Gross</span><span>Net</span><span>Pts</span></div>
  {list.map(r=><a className="scoreRow" key={r.name} href={'/matchup?week='+(w+1)+'&match='+r.match}>
- <span>{r.name}{r.sub?' · Sub':''}<small>Team {r.Team} · {r.course}{r.outcome!=='normal'&&' · '+r.outcome.replace(/[01]$/,'')}{r.progress>0&&r.progress<9?' · '+r.progress+'/9':''}</small></span>
+ <span>{r.name}{r.sub?' · Sub':''}<small>{teamName(r.Team)} · {r.course}{r.outcome!=='normal'&&' · '+r.outcome.replace(/[01]$/,'')}{r.progress>0&&r.progress<9?' · '+r.progress+'/9':''}</small></span>
  <span>{r.hcp}</span><b>{r.Gross??'—'}</b><b>{r.Net??'—'}</b><span>{r.Points??'—'}</span></a>)}
  </div>
 }
@@ -114,8 +115,8 @@ function Board({w,data,request}:Props & {request:boolean}){
  post('/open',{player:slots.find(s=>s.i===Number(v.get('pair')))?.p.name,matchup:m.a,pair:Number(v.get('pair')),side,note:v.get('note')})
  }}>
  <h3>Week {w+1} · {weeks[w].date}</h3><p>Request coverage before scoring starts.</p>
- <label>Team<select disabled={params.has("player")||data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
- <p>{m.course} · {m.nine} nine · vs Team {side?m.a:m.b}</p>
+ <label>Team<select disabled={params.has("player")||data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>{teamName(i+1)}</option>)}</select></label>
+ <p>{m.course} · {m.nine} nine · vs {teamName(side?m.a:m.b)}</p>
  {slots.length?<><label>Golfer needing coverage<select name="pair" key={team} defaultValue={slots.find(s=>s.p.name===params.get("player"))?.i??slots[0].i}>{slots.map(s=><option key={s.i} value={s.i}>{s.p.name} · {s.time}</option>)}</select></label>
  <label>Note (optional)<textarea name="note" maxLength={240}/></label>
  <p>This posts to the league board. Eligible golfers who opted in are added to the league email queue.</p>
@@ -132,7 +133,7 @@ function Board({w,data,request}:Props & {request:boolean}){
  const info=status(s), match=info.match
  const eligible=data.games[s.matchup].available.some(p=>p.name===data.golfer)
  const text='Can you cover for '+info.golfer.name+' on '+weeks[w].date+' at '+info.time+'? '+match.course+', '+match.nine+' nine. '+s.note+' '+location.origin+back
- return <article key={s.id}><b>Team {info.team} · {info.golfer.name}</b>
+ return <article key={s.id}><b>{teamName(info.team)} · {info.golfer.name}</b>
  <p>{match.course} · {match.nine} nine · {info.time}</p><p>{s.note}</p><small>Posted by {s.author}</small>
  {s.author===data.username||data.games[s.matchup].rights.manage[s.side]?<div className="identity"><a href={'mailto:?subject=White%20Tee%20substitute&body='+encodeURIComponent(text)}>Draft email</a>
  <button disabled={busy} onClick={()=>post('/requests/'+s.id+'/cancel',{})}>Cancel request</button></div>:

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from sqlalchemy import text
 from psycopg.types.json import Jsonb
 from fastapi import HTTPException
-from rules import handicap,playing,standings
+from rules import handicap,playing,standings,team_name
 
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS seasons (
@@ -87,7 +87,7 @@ def validate(d,known,final):
         for p in team:
             n=p['name']
             if not n and not final: continue
-            check(n in known,f'Choose a registered golfer for Team {i+1}.')
+            check(n in known,f"Choose a registered golfer for {team_name(i+1,d['captains'])}.")
             check(n not in assigned,f'{n} is assigned twice.')
             assigned.add(n)
             check(isinstance(p['full'],(float,int)) and -90<=p['full']<=90,'Enter a numeric starting handicap.')
@@ -149,6 +149,9 @@ def roster_at(d,hist):
 context=ContextVar('league')
 def ctx():
     return context.get()
+
+def team_label(team):
+    return team_name(team,ctx().data['captains'])
 
 def load(c):
     row=c.execute(text("SELECT * FROM seasons WHERE status='Published'")).one()

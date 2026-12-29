@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React,{useState} from 'react'
 import {league} from './league'
 import {send} from './Shared'
@@ -183,7 +184,7 @@ function Workspace({data,me}){
  </>}
  {page==='Teams'&&<>
  <p>{d.teams.flat().filter(p=>p.name).length} of {d.teams.length*5} roster spots assigned. Set each golfer’s starting handicap. Check approval only after league review.</p>
- <label>Team<select value={team} onChange={e=>pick(+e.target.value)}>{d.teams.map((r,i)=><option key={i} value={i}>Team {i+1} · {r.filter(p=>p.name).length}/5</option>)}</select></label>
+ <label>Team<select value={team} onChange={e=>pick(+e.target.value)}>{d.teams.map((r,i)=><option key={i} value={i}>{teamName(i+1,d.captains)}{d.captains[i+1]?' (#'+(i+1)+')':''} · {r.filter(p=>p.name).length}/5</option>)}</select></label>
  {d.teams[team].map((p,i)=><div className="flight" key={i}><div className="split">
  <label>Flight {'ABCDE'[i]}<select value={p.name} onChange={e=>modify(x=>{
  const n=e.target.value
@@ -193,10 +194,10 @@ function Workspace({data,me}){
  <label>Starting HCP<input type="number" step="any" value={p.full??''} onChange={e=>modify(x=>{x.teams[team][i].full=e.target.value===''?null:+e.target.value;x.teams[team][i].approved=false})}/></label></div>
  <label><input type="checkbox" checked={!!p.approved} onChange={e=>modify(x=>x.teams[team][i].approved=e.target.checked)}/> League-approved provisional handicap</label></div>)}
  <label>Captain<select value={d.captains[team+1]||''} onChange={e=>modify(x=>x.captains[team+1]=e.target.value)}><option value="">Not assigned</option>{d.teams[team].filter(p=>p.name).map(p=><option key={p.name}>{p.name}</option>)}</select></label>
- <p>Link accounts under Users. Publishing reassigns team officers. Captains can choose a vice captain.</p>
+ <p>Team names use the captain’s last name. Teams without a captain keep their number. Link accounts under Users. Publishing reassigns team officers. Captains can choose a vice captain.</p>
  </>}
  {page==='Schedule'&&<>
- <p>Enter one row per team matchup. A team plays once each week.</p>
+ <p>Enter one row per team matchup. Use the original team numbers for CSV imports. A team plays once each week.</p>
  <label>Replace calendar from CSV<input type="file" accept=".csv" onChange={e=>openFile(e,rows=>{
  const byDate={}
  rows.forEach(r=>{if(!r.date||!r.course||!r.first||!r.second)throw Error('Missing schedule columns.')
@@ -216,7 +217,7 @@ function Workspace({data,me}){
  <label><input type="checkbox" checked={!!w.cancelled} onChange={e=>modify(x=>x.weeks[week].cancelled=e.target.checked)}/> Canceled week · No points or handicap changes</label>
  {w.matches.map((m,i)=><article key={i} className="fixtureEdit">{['a','b','course','nine','first','second'].map((k,j)=><label key={k}>{['Team','Opponent','Course','Nine','First tee','Second tee'][j]}
  {j<4?<select value={m[k]} onChange={e=>modify(x=>x.weeks[week].matches[i][k]=j<2?+e.target.value:e.target.value)}>
- {(j<2?d.teams.map((_,idx)=>idx+1):j===2?courseList:['Front','Back']).map(v=><option key={v}>{v}</option>)}</select>:
+ {(j<2?d.teams.map((_,idx)=>idx+1):j===2?courseList:['Front','Back']).map(v=><option key={v} value={v}>{j<2?teamName(v,d.captains):v}</option>)}</select>:
  <input value={m[k]} onChange={e=>modify(x=>x.weeks[week].matches[i][k]=e.target.value)}/>}</label>)}</article>)}
  {week===d.weeks.length-1&&<button onClick={()=>{modify(x=>x.weeks.pop());select(Math.max(0,week-1))}}>Remove last week</button>}
  </>}
@@ -246,7 +247,7 @@ function Workspace({data,me}){
  {page==='Championship'&&<>
  <p>Rank each flight by gross minus playing handicap. Lowest net earns 4 points, then 3, 2 and 1. Ties split the available points equally.</p>
  <p>Select the four qualified teams. Change a cutoff tie only after recording the qualification decision. All five flights play.</p>
- {league.championship&&<p>Champion · Team {league.championship.winner} · <a href="/history">View results</a></p>}
+ {league.championship&&<p>Champion · {teamName(league.championship.winner)} · <a href="/history">View results</a></p>}
  {finalists.length===4?<form onSubmit={e=>{
  e.preventDefault()
  const v=values(e.currentTarget),gross={}
@@ -254,13 +255,13 @@ function Workspace({data,me}){
  if(confirmAction('Record championship results?'))perform('championship',{teams:finalists,winner:coin,date:v.date,course:v.course,decision:v.decision,gross})
  }}>
  <div className="split"><label>Date<input required type="date" name="date"/></label><label>Course<select name="course">{Object.keys(league.cards).map(n=><option key={n}>{n}</option>)}</select></label></div>
- {finalists.map((t,i)=><label key={i}>Qualifier {i+1}<select value={t} onChange={e=>qualify(finalists.map((z,j)=>i===j?+e.target.value:z))}>{league.standings.map(r=><option key={r.team} value={r.team}>Team {r.team} · {r.points} pts</option>)}</select></label>)}
+ {finalists.map((t,i)=><label key={i}>Qualifier {i+1}<select value={t} onChange={e=>qualify(finalists.map((z,j)=>i===j?+e.target.value:z))}>{league.standings.map(r=><option key={r.team} value={r.team}>{teamName(r.team)} · {r.points} pts</option>)}</select></label>)}
  {'ABCDE'.split('').map((flight,i)=><article className="task" key={i}><b>Flight {flight} · Gross scores</b><div className="split">{finalists.map(t=>{
  const name=league.teams[t-1][i].name
- return <label key={t}>{name} · Team {t} · HCP {data.championshipHcp[name]}<input type="number" name={'score-'+name} required min="9" max="90"/></label>
+ return <label key={t}>{name} · {teamName(t)} · HCP {data.championshipHcp[name]}<input type="number" name={'score-'+name} required min="9" max="90"/></label>
  })}</div></article>)}
  <label>Qualification tie decision<input name="decision"/></label>
- <label>Coin flip after tied team points and low net<select value={coin} onChange={e=>flip(+e.target.value)}><option value={0}>Not needed</option>{finalists.map(t=><option key={t} value={t}>Team {t}</option>)}</select></label>
+ <label>Coin flip after tied team points and low net<select value={coin} onChange={e=>flip(+e.target.value)}><option value={0}>Not needed</option>{finalists.map(t=><option key={t} value={t}>{teamName(t)}</option>)}</select></label>
  {league.weeks.some(w=>!w.final)&&<p>Finalize all regular weeks to confirm playing handicaps and record the championship.</p>}
  <button disabled={busy||league.weeks.some(w=>!w.final)||new Set(finalists).size!==4}>Calculate and record</button></form>:<p>At least four teams are required.</p>}
  </>}

@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React,{useEffect,useState} from 'react'
 import {weeks,names,cards,Player} from './league'
 import {send} from './Shared'
@@ -49,9 +50,9 @@ export function Lineups({me}){
  const active=i=>changes[i]??plans[i].off
  return <div className="planner">
  <div className="planTop"><label>View team<select disabled={busy} value={team} onChange={e=>location.assign('/lineups?team='+e.target.value)}>
- {names.map((_,i)=><option key={i} value={i+1}>Team {i+1}{me?.team===i+1?' · My team':''}</option>)}</select></label>
+ {names.map((_,i)=><option key={i} value={i+1}>{teamName(i+1)}{me?.team===i+1?' · My team':''}</option>)}</select></label>
  <a href="/schedule">Full schedule →</a></div>
- <h2>Weeks off · Team {team}</h2>
+ <h2>Weeks off · {teamName(team)}</h2>
  <div className="offTotals">{names[team-1].split('|').map((name,i)=><div key={name}><b>{'ABCDE'[i]} · {name}</b><span>{plans.filter((_,j)=>!weeks[j].cancelled&&active(j)===name).length} off</span></div>)}</div>
  <p>{manage?'Choose who sits out each week. Preview the new pairings, then save your changes. ':''}Players are paired by full handicap, lowest first. Flights can differ. A sub takes the original slot.</p>
  <button aria-pressed={compact} onClick={()=>{setCompact(!compact);show({})}}>{compact?'Return to matchup view':'Compact view · Plan weeks off'}</button>
@@ -72,7 +73,7 @@ export function Lineups({me}){
  const locked=w.final||w.cancelled
  const query='?week='+(i+1)
  return <article className="planWeek" key={i}>
- <div className="planHeading"><div><h3>Week {i+1} · {w.date}</h3><span>{m.course} · {m.nine} nine · vs Team {opp}</span></div>
+ <div className="planHeading"><div><h3>Week {i+1} · {w.date}</h3><span>{m.course} · {m.nine} nine · vs {teamName(opp)}</span></div>
  <div>{changes[i]&&<b>Preview · Unsaved</b>}{!!requests&&<a className="needSub" href={'/substitutes'+query}>{requests} open sub {requests===1?'request':'requests'} →</a>}{!!subs&&<span>Covered by subs · {subs}</span>}</div></div>
  {!w.cancelled&&<div className="offPicker">
  {manage&&!diagnostic?<label>Off this week<select disabled={busy} aria-label={'Week '+(i+1)+' off'} value={off} onChange={e=>{
@@ -83,7 +84,7 @@ export function Lineups({me}){
  <button aria-expanded={opened} onClick={()=>show({...expanded,[i]:!opened})}>{opened?'Hide pairings ▴':'Show pairings ▾'}</button></div>}
  {diagnostic&&<small>{locked?diagnostic:'Rotation locked · '+diagnostic}</small>}
  {opened&&!w.cancelled&&<>
- <p>Team {opp} off · {plan.opponentOff}</p>
+ <p>{teamName(opp)} off · {plan.opponentOff}</p>
  {own.map((p,j)=>{
  const state=plan.pairs[j],a=state.subs[side],b=state.subs[other],them=rival[j]
  const canAsk=!locked&&!a&&!state.started&&!state.requests[side]&&(manage||me?.golfer===p.name)

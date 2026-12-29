@@ -1,3 +1,4 @@
+import {teamName} from './league'
 import React from 'react'
 import {useGame,playing} from './Shared'
 import {Printer} from 'lucide-react'
@@ -20,7 +21,7 @@ export function Teams({w,mode}:{w:number,mode:number}){
  const [dir,set]=React.useState<any>()
  React.useEffect(()=>{fetch('/api/directory/'+(w+1)).then(r=>r.json()).then(set)},[w])
  if(!dir)return <p>Loading rosters…</p>
- return <><p>Week {w+1} · {names.length} teams · {names.length*5} golfers</p><div className="rosters">{names.map((_,i)=><article key={i}><h2><a href={'/lineups?team='+(i+1)}>Team {i+1} · Lineups →</a></h2>
+ return <><p>Week {w+1} · {names.length} teams · {names.length*5} golfers</p><div className="rosters">{names.map((_,i)=><article key={i}><h2><a href={'/lineups?team='+(i+1)}>{teamName(i+1)} · Lineups →</a></h2>
  {roster(i+1,w,mode).map(p=><div key={p.name}><b>{p.flight}</b><span><a href={'/stats/golfers?player='+encodeURIComponent(p.name)}>{p.name}</a>{dir.leaders[p.name]?' · '+dir.leaders[p.name]:''}{p.forward?' · Forward tees':''}{dir.pool.some(x=>x.name===p.name)?' · Off':''}</span> HCP {p.hcp}</div>)}</article>)}</div></>
 }
 export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:number}){
@@ -35,7 +36,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  const teams=[m.a,m.b]
  return <div className="matchday">
  <div className="matchhead"><div><b>White Tee League · Week {w+1} · {date}, {league.year}</b>
- <h2>Team {m.a} vs Team {m.b}</h2>
+ <h2>{teamName(m.a)} vs {teamName(m.b)}</h2>
  {m.course} · {m.nine} nine · Par {nine(card.par).reduce((n,x)=>n+x)}</div>
   {league.weeks[w].final?<a className="screenOnly" href={'/results?week='+(w+1)}>Official results →</a>:mode!==3&&<a className="primary screenOnly" href={'/scores?week='+(w+1)+'&match='+m.a}>Enter scores &amp; subs</a>}
  <button className="primary" onClick={()=>window.print()}><Printer/> Print score sheet</button></div>
@@ -44,9 +45,9 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  <p className="screenOnly">Each team’s four active golfers are paired from lowest to highest full handicap. Flights can differ. Subs keep the original slot.</p>
  <div className="duels">{groups.map(({left,right,time},i)=><article key={i}>
  <small>Match {i+1} · {time} · Flight {left.flight} vs Flight {right.flight}</small>
- <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>Team {teams[j]} · Flight {p.flight}</small><b><a href={'/stats/golfers?player='+encodeURIComponent(p.name)}>{p.name}</a>{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small><div className={p.forward?'teeForward':''}>{p.forward?'Forward tees':'White tees'}</div>{game.openings?.some(s=>s.pair===i&&s.side===j)&&<b>Sub needed</b>}</div>)}</div>
+ <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>{teamName(teams[j])} · Flight {p.flight}</small><b><a href={'/stats/golfers?player='+encodeURIComponent(p.name)}>{p.name}</a>{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small><div className={p.forward?'teeForward':''}>{p.forward?'Forward tees':'White tees'}</div>{game.openings?.some(s=>s.pair===i&&s.side===j)&&<b>Sub needed</b>}</div>)}</div>
  <strong>{allocation(ranks,offset,left,right)}</strong></article>)}</div>
- <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}><a href={'/lineups?team='+n}>Team {n}</a> · {game.pool.find(p=>p.team===n)?.name}</p>)}</div>
+ <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}><a href={'/lineups?team='+n}>{teamName(n)}</a> · {game.pool.find(p=>p.team===n)?.name}</p>)}</div>
  <div className="holegrid">{[ ['Hole',...ranks.map((_,i)=>offset+i+1)],['Par',...nine(card.par)],['HCP',...ranks],['White yd',...nine(card.yards)] ].flatMap(row=>row.map((x,i)=><span key={row[0]+'-'+i}>{x}</span>))}</div>
  <p className="screenOnly">Strokes go to the higher playing handicap, starting at the lowest hole HCP on this nine. {card.source&&<a href={card.source}>View scorecard ↗</a>}</p>
  <small>{league.title} · {offset?'Holes 10–18':'Holes 1–9'} · {m.course==='Door Creek'?'Provisional Door Creek rankings — verify with club':m.course==='The Bridges'?'The Bridges club scorecard, 2016':'White tees'}</small>
@@ -56,7 +57,7 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  const idx=base.findIndex(g=>g[side].name===p.name)
  return idx<0?{...p,off:true}:!game.pairs[idx].subs[n===m.a?0:1]?{...p,off:false}:{...groups[idx][side],off:false,captain:p.captain,flight:'Sub'}
  })
- return <article key={n}><h3>Team {n} · Captain {roster(n,w,0).find(p=>game.leaders[p.name]==='Captain')?.name||'Unassigned'}</h3>
+ return <article key={n}><h3>{teamName(n)} · Captain {roster(n,w,0).find(p=>game.leaders[p.name]==='Captain')?.name||'Unassigned'}</h3>
  <table><thead><tr>{['Golfer','Gross','HCP','Net','Hole pts','Match pts','Full HCP'].map(x=><th key={x}>{x}</th>)}</tr></thead>
  <tbody>{list.map(p=><tr key={p.name}><td>{p.flight} · {p.name}{p.off?' (off)':p.forward?' · Fwd':''}</td><td/><td>{p.hcp}</td><td/><td/><td/><td>{p.full.toFixed(2)}</td></tr>)}
  <tr><td>Substitute</td><td/><td/><td/><td/><td/><td/></tr>
