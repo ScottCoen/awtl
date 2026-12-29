@@ -117,6 +117,7 @@ function Workspace({data,me}){
  <h3>Published season</h3>
  <div className="seasonCover"><b>{league.title}</b><p>{league.weeks[0].iso} – {league.weeks.at(-1).iso}</p><a href={link('Seasons')}>Manage season →</a></div>
  <h3>League operations</h3>
+ <a className="row" href="/lineups">Weekly lineups &amp; subs<ArrowRight/></a>
  {['Scoring','Schedule','Announcements','Users','Import'].map(p=><a className="row" key={p} href={link(p)}>{p}<ArrowRight/></a>)}
  <a className="row" href="/history">Statistics and printable reports<ArrowRight/></a>
  </>}

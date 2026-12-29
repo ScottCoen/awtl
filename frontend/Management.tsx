@@ -63,6 +63,6 @@ export function Management({me,initial}:{initial?:string,me?:Me|null}){
  {officers.filter(u=>['Member','Vice Captain'].includes(u.role)).map(u=><option key={u.id} value={u.id}>{u.golfer}</option>)}</select></label>
  <small>Only active members linked to this team can be selected.</small>
  <button className="primary" disabled={busy}>Save vice captain</button></form>}
- <a href={'/lineups?team='+t} className="row">Weekly lineups, rotation &amp; sub requests →</a></>}
+ </>}
  </div>
 }

@@ -13,3 +13,12 @@ Before three eligible rounds, publishing requires an explicitly approved provisi
 Four qualifiers play all five flights. Rank by gross minus rounded playing handicap within each flight. Award 4, 3, 2 and 1 and average the occupied places for ties. Each flight distributes 10 points and the championship distributes 50. Highest team points wins. Use total low net then a recorded coin flip for an unresolved team tie. Regular season qualification uses points, head-to-head and match bonus points, then a recorded coin flip at the cutoff.
 
 Working interpretations to verify include the handicap base on non-par-36 nines, the late-arrival forfeits entered by agreement, and the no-show award capped at 17. Championship scores remain separate from the regular rolling history. Check provisional Door Creek hole rankings and current course cards before live play.
+
+## Weekly lineups
+
+Open Team lineups from the dashboard or schedule. Everyone signed in can view a team. Admins, captains and vice captains can edit their own authorized rotations. Compact view supports planning multiple weeks, with one atomic save and a check for stale selections. Counts include sub appearances as a week off the home team and exclude canceled weeks. Open the pairings to request a sub for a specific golfer. The request page confirms the recipient and allows an optional note.
+
+Sort each side by full handicap after removing the off player. Flight labels stay with each golfer. Match strokes use the difference in the two rounded handicaps. An open request follows its golfer if earlier results change their position. A saved match or assigned substitute preserves the existing pair slots. A sub takes the original slot with their own handicap and tees. A card, open request or active sub assignment can lock rotation changes.
+
+Admins confirm over-60 eligibility under Manage → Golfers. No birth date is collected. Eligible players can choose white or forward under My account. Team officers can update eligible teammates under Team lineups → Forward tee choices. Choices apply to all unfinalized rounds. A finalized week records tee choices. The tee marker does not change stroke indexes, handicap or par. Scorecard yardages are labeled white.
+

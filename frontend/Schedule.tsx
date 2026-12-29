@@ -26,6 +26,7 @@ export default function Schedule({states,myTeam}:{states:number[],myTeam?:number
      {teams.map(n=><option key={n} value={n}>Team {n}{n===myTeam?' (mine)':''}</option>)}
     </select></label>
     {myTeam&&<a href={url(week,selected===myTeam?0:myTeam)}>{selected===myTeam?'Show all teams':'My team'}</a>}
+    <a href={'/lineups?team='+(selected||myTeam||1)}>Team lineups →</a>
     {(week||selected)?<a href="/schedule">Reset filters</a>:null}
    </div>
    <small>{league.title} · {teams.length} teams · {weeks.length} weeks</small>
@@ -35,6 +36,7 @@ export default function Schedule({states,myTeam}:{states:number[],myTeam?:number
      const rows=matches.filter(m=>!selected||m.a===selected||m.b===selected)
      return <article key={date}>
        <h2><CalendarDays/> Week {i+1} · {weeks[i].day}, {date}{weeks[i].final?' · Final':''}</h2>
+       {!canceled&&!!(selected||myTeam)&&<a className="row" href={'/lineups?team='+(selected||myTeam)}>Team {selected||myTeam} off · {weeks[i].off[(selected||myTeam!)-1]} →</a>}
        {canceled&&<div role="alert">Weather cancellation · No play this week</div>}
        <div className="pair labels"><span>Matchup</span><span>Course</span><span>Tee times</span></div>
        {rows.map(({a,b,course,nine,first,second})=>{

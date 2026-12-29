@@ -8,7 +8,8 @@
 .planner a,.planner button:not(.primary){color:#075898;align-content:center}
 .offTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;margin-top:12px}
 .offTotals>div{background:#edf5fc;border-radius:9px;padding:10px;font-size:15px}
-.planSave:not(:empty){position:sticky;top:4px;z-index:1;background:#eff7ff;box-shadow:0 4px 12px #09265226;padding:8px 12px;border:1px solid #a1bdd9;border-radius:10px}
+.planSave[data-saving=true]{position:sticky}
+.planSave:not(:empty){top:4px;z-index:1;background:#eff7ff;box-shadow:0 4px 12px #09265226;padding:8px 12px;border:1px solid #a1bdd9;border-radius:10px}
 .planSave button.primary{width:auto;padding:8px 14px;margin:0;font-size:17px}
 .planWeek{margin:16px 0;border:1px solid #bfd2e6;border-radius:14px;padding:0 16px 10px}
 .planHeading{background:#0a2b59;color:white;border-radius:13px 13px 0 0;margin:0 -16px 8px;padding:14px 16px}

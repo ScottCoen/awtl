@@ -43,12 +43,12 @@ export function Matchup({m,w,date,mode}:{m:Match,w:number,date:string,mode:numbe
  {!league.weeks[w].final&&mode!==3&&<p className="screenOnly"><a href={"/substitutes/request?week="+(w+1)+"&team="+m.a}>Request a substitute →</a></p>}
  <p className="screenOnly">Each team’s four active golfers are paired from lowest to highest full handicap. Flights can differ. Subs keep the original slot.</p>
  <div className="duels">{groups.map(({left,right,time},i)=><article key={i}>
- <small>Match {i+1} · {time} · {left.flight} vs {right.flight}</small>
+ <small>Match {i+1} · {time} · Flight {left.flight} vs Flight {right.flight}</small>
  <div className="sides">{[left,right].map((p,j)=><div key={p.name}><small>Team {teams[j]} · Flight {p.flight}</small><b><a href={'/stats/golfers?player='+encodeURIComponent(p.name)}>{p.name}</a>{game.pairs[i].subs[j]?" (sub)":""}</b>HCP {p.hcp} <small>({p.full.toFixed(2)})</small><div className={p.forward?'teeForward':''}>{p.forward?'Forward tees':'White tees'}</div>{game.openings?.some(s=>s.pair===i&&s.side===j)&&<b>Sub needed</b>}</div>)}</div>
  <strong>{allocation(ranks,offset,left,right)}</strong></article>)}</div>
  <div className="screenOnly"><h3>Off this week</h3>{teams.map(n=><p key={n}><a href={'/lineups?team='+n}>Team {n}</a> · {game.pool.find(p=>p.team===n)?.name}</p>)}</div>
  <div className="holegrid">{[ ['Hole',...ranks.map((_,i)=>offset+i+1)],['Par',...nine(card.par)],['HCP',...ranks],['White yd',...nine(card.yards)] ].flatMap(row=>row.map((x,i)=><span key={row[0]+'-'+i}>{x}</span>))}</div>
- <p className="screenOnly">Players are paired by handicap. Strokes go to the higher playing handicap, starting at the lowest hole HCP on this nine. {card.source&&<a href={card.source}>View scorecard ↗</a>}</p>
+ <p className="screenOnly">Strokes go to the higher playing handicap, starting at the lowest hole HCP on this nine. {card.source&&<a href={card.source}>View scorecard ↗</a>}</p>
  <small>{league.title} · {offset?'Holes 10–18':'Holes 1–9'} · {m.course==='Door Creek'?'Provisional Door Creek rankings — verify with club':m.course==='The Bridges'?'The Bridges club scorecard, 2016':'White tees'}</small>
  <div className="paper">{teams.map(n=>{
  const side=n===m.a?'left':'right'

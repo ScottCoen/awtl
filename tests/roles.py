@@ -40,6 +40,23 @@ with main.db.connect() as c:
     reject(lambda:s.users(mem,Response()))
     assert len(s.users(adm,Response())['users'])>=5
     reject(lambda:s.rotate(1,4,s.Rotation(golfer='Alex Stone'),cap))
+    assert s.lineups(7,mem,Response())['manage'] is False
+    assert not s.lineups(4,v,Response())['manage']
+    assert s.lineups(7,cap,Response())['manage']
+    r=s.RotationChange(week=1,previous='Morgan Dale',golfer='Pat Davis')
+    reject(lambda:s.save_lineups(7,[r],mem))
+    reject(lambda:s.save_lineups(7,[r],other))
+    s.save_lineups(7,[r],v)
+    pair=s.game(1,7,cap,Response())['groups'][0]
+    assert (pair['left']['flight'],pair['right']['flight'])==('B','A')
+    reject(lambda:s.save_lineups(7,[r],cap),409)
+    tee=s.TeeChoice(golfer='Scott Lane',forward=True)
+    reject(lambda:s.choose_tees(tee,cap),409)
+    c.execute(text("UPDATE golfers SET forward_eligible=true WHERE name='Scott Lane'"))
+    reject(lambda:s.choose_tees(tee,other))
+    s.choose_tees(tee,v)
+    assert s.game(1,7,cap,Response())['groups'][0]['left']['forward']
+    assert s.me(cap,Response())['forward']
     s.rotate(1,7,s.Rotation(golfer='Morgan Dale'),v)
     s.rotate(1,7,s.Rotation(golfer='Lee Palmer'),v)
     pool=s.weekly_pool(c,1)
@@ -55,8 +72,16 @@ with main.db.connect() as c:
     reject(lambda:s.post_opening(1,opening,other))
     reject(lambda:s.post_opening(1,opening,mem))
     rid=s.post_opening(1,opening,v)
+    assert s.lineups(7,cap,Response())['plans'][0]['pairs'][0]['requests'][0]==rid
+    # Handicap changes move an unfilled request along with the original golfer.
+    c.execute(text("INSERT INTO imported_rounds SELECT id,d,72,'Test','7' FROM golfers CROSS JOIN (VALUES (date '2025-06-02'),(date '2025-06-09'),(date '2025-06-16')) days(d) WHERE name=:n"),dict(n=p))
+    s.realign_requests(c)
+    assert s.game(1,7,v,Response())['groups'][3]['left']['name']==p
+    assert s.lineups(7,cap,Response())['plans'][0]['pairs'][3]['requests'][0]==rid
     reject(lambda:s.respond(1,rid,'cancel',other))
     s.respond(1,rid,'cancel',cap)
+    rights=s.game(1,7,mem,Response())['rights']
+    s.seasons.context.set(s.seasons.load(c))
     change(rights['score'].index(True))
     reject(lambda:s.rotate(1,7,s.Rotation(golfer='Jordan Bell'),cap),409)
     assign(mem,'Jordan Bell',enabled=False)

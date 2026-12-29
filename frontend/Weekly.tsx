@@ -6,7 +6,7 @@ import {blank,result,started} from './Scores'
 import {cards} from './Matchup'
 import './members.css'
 
-type Slot={matchup:number,pair:number,side:number}
+type Slot={player?:string,matchup:number,pair:number,side:number}
 type Opening=Slot & {id:number,status:string,author:string,note:string,substitute:string}
 type WeekData={role:string,team:number|null,games:Record<number,Game>,board:Opening[],username:string,golfer:string}
 type Props={w:number,data:WeekData}
@@ -114,7 +114,7 @@ function Board({w,data,request}:Props & {request:boolean}){
  post('/open',{player:slots.find(s=>s.i===Number(v.get('pair')))?.p.name,matchup:m.a,pair:Number(v.get('pair')),side,note:v.get('note')})
  }}>
  <h3>Week {w+1} · {weeks[w].date}</h3><p>Request coverage before scoring starts.</p>
- <label>Team<select disabled={data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
+ <label>Team<select disabled={params.has("player")||data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
  <p>{m.course} · {m.nine} nine · vs Team {side?m.a:m.b}</p>
  {slots.length?<><label>Golfer needing coverage<select name="pair" key={team} defaultValue={slots.find(s=>s.p.name===params.get("player"))?.i??slots[0].i}>{slots.map(s=><option key={s.i} value={s.i}>{s.p.name} · {s.time}</option>)}</select></label>
  <label>Note (optional)<textarea name="note" maxLength={240}/></label>

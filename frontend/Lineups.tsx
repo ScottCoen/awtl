@@ -20,6 +20,7 @@ export function Lineups({me}){
  const [changes,stage]=useState<Record<number,string>>({})
  const [msg,note]=useState('')
  const [busy,wait]=useState(false)
+ const [compact,setCompact]=useState(false)
  const [expanded,show]=useState<Record<number,boolean>>({})
  const dirty=Object.keys(changes).length
  async function load(){
@@ -53,7 +54,8 @@ export function Lineups({me}){
  <h2>Weeks off · Team {team}</h2>
  <div className="offTotals">{names[team-1].split('|').map((name,i)=><div key={name}><b>{'ABCDE'[i]} · {name}</b><span>{plans.filter((_,j)=>!weeks[j].cancelled&&active(j)===name).length} off</span></div>)}</div>
  <p>{manage?'Choose who sits out each week. Preview the new pairings, then save your changes. ':''}Players are paired by full handicap, lowest first. Flights can differ. A sub takes the original slot.</p>
- {manage&&<div className="planSave">
+ <button aria-pressed={compact} onClick={()=>{setCompact(!compact);show({})}}>{compact?'Return to matchup view':'Compact view · Plan weeks off'}</button>
+ {manage&&<div className="planSave" data-saving={dirty>0}>
  {dirty>0&&<><button className="primary" disabled={busy} onClick={()=>save('/api/lineups/'+team,Object.entries(changes).map(([i,golfer])=>({week:Number(i)+1,previous:plans[i].off,golfer})),'Saved '+dirty+(dirty===1?' week.':' weeks.'))}>Save {dirty} {dirty===1?'week':'weeks'}</button>
  <button disabled={busy} onClick={()=>{stage({});note('')}}>Discard changes</button></>}
  {msg&&<b role="status">{msg}</b>}
@@ -65,7 +67,7 @@ export function Lineups({me}){
  const own=sort(roster,off),rival=sort(plan.rosters[other],plan.opponentOff)
  const requests=plan.pairs.filter(x=>x.requests[side]).length
  const subs=plan.pairs.filter(x=>x.subs[side]).length
- const opened=expanded[i]??(i===first||!!requests)
+ const opened=expanded[i]??(!compact&&(i===first||!!requests))
  const offset=m.nine==='Front'?0:9
  const locked=w.final||w.cancelled
  const query='?week='+(i+1)
@@ -76,7 +78,7 @@ export function Lineups({me}){
  {manage&&!diagnostic?<label>Off this week<select disabled={busy} aria-label={'Week '+(i+1)+' off'} value={off} onChange={e=>{
  const next={...changes}
  if(e.target.value===plan.off)delete next[i];else next[i]=e.target.value
- stage(next);show({...expanded,[i]:true});note('')
+ stage(next);if(!compact)show({...expanded,[i]:true});note('')
  }}>{roster.map(p=><option key={p.name} value={p.name}>{p.flight} · {p.name}</option>)}</select></label>:<b>Off · {off}</b>}
  <button aria-expanded={opened} onClick={()=>show({...expanded,[i]:!opened})}>{opened?'Hide pairings ▴':'Show pairings ▾'}</button></div>}
  {diagnostic&&<small>{locked?diagnostic:'Rotation locked · '+diagnostic}</small>}
@@ -86,7 +88,7 @@ export function Lineups({me}){
  const state=plan.pairs[j],a=state.subs[side],b=state.subs[other],them=rival[j]
  const canAsk=!locked&&!a&&!state.started&&!state.requests[side]&&(manage||me?.golfer===p.name)
  return <div key={j} className="planDuel">
- <div className="planTime">{j<2?m.first:m.second} · {(a||p).flight} vs {(b||them).flight} flight</div>
+ <div className="planTime">{j<2?m.first:m.second} · Flight {(a||p).flight} vs Flight {(b||them).flight}</div>
  <div className="planPair"><PlayerInfo p={p} sub={a} open={state.requests[side]}/><span>vs</span><PlayerInfo p={them} sub={b} open={state.requests[other]}/></div>
  <small>{allocation(cards[m.course].rank.slice(offset,offset+9),offset,a||p,b||them)}</small>
  {canAsk&&!dirty&&<a href={'/substitutes/request'+query+'&team='+team+'&player='+encodeURIComponent(p.name)}>Request sub for {p.name} →</a>}

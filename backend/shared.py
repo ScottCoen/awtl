@@ -519,22 +519,22 @@ def rotate(w:int,team:int,body:Rotation,request:Request):
         rotate_one(c,w,team,body,signed(c,request))
 
 def rotate_one(c,w,team,body,u):
-        if not 1<=w<=len(ctx().schedule) or ctx().teams.get(body.golfer)!=team: raise HTTPException(400,'Invalid week or golfer.')
-        seasons.editable(w)
-        if not manages(u,team):
-            raise HTTPException(403,'Not your team.')
-        c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
-        m=next(f['a'] for f in ctx().schedule[w-1]['matches'].values() if team in (f['a'],f['b']))
-        states=latest(c,w)
-        old=next(p['name'] for p in weekly_pool(c,w) if p['team']==team)
-        if old==body.golfer:
-            return
-        if any(k[0]==m or old in r['subs'] for k,r in states.items()) or c.scalar(text(
-            "SELECT 1 FROM coverage WHERE season=:s AND week=:w AND matchup=:m AND status='Open'"),dict(s=ctx().key,w=w,m=m)):
-            raise HTTPException(409,'Rotation locked by saved match history, an active sub assignment or an open request.')
-        c.execute(text("""INSERT INTO rotation VALUES(:s,:w,:t,:g) ON CONFLICT(season,week,team)
-            DO UPDATE SET golfer=excluded.golfer"""),dict(s=ctx().key,w=w,t=team,g=body.golfer))
-        log(c,u,'Rotation','Team '+str(team),dict(week=w,off=body.golfer,previous=old))
+    if not 1<=w<=len(ctx().schedule) or ctx().teams.get(body.golfer)!=team: raise HTTPException(400,'Invalid week or golfer.')
+    seasons.editable(w)
+    if not manages(u,team):
+        raise HTTPException(403,'Not your team.')
+    c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
+    m=next(f['a'] for f in ctx().schedule[w-1]['matches'].values() if team in (f['a'],f['b']))
+    states=latest(c,w)
+    old=next(p['name'] for p in weekly_pool(c,w) if p['team']==team)
+    if old==body.golfer:
+        return
+    if any(k[0]==m or old in r['subs'] for k,r in states.items()) or c.scalar(text(
+        "SELECT 1 FROM coverage WHERE season=:s AND week=:w AND matchup=:m AND status='Open'"),dict(s=ctx().key,w=w,m=m)):
+        raise HTTPException(409,'Rotation locked by saved match history, an active sub assignment or an open request.')
+    c.execute(text("""INSERT INTO rotation VALUES(:s,:w,:t,:g) ON CONFLICT(season,week,team)
+        DO UPDATE SET golfer=excluded.golfer"""),dict(s=ctx().key,w=w,t=team,g=body.golfer))
+    log(c,u,'Rotation','Team '+str(team),dict(week=w,off=body.golfer,previous=old))
 
 @router.get('/info')
 def info():

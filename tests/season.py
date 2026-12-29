@@ -35,6 +35,10 @@ act('announce',title='Test',message='Review',urgent=True)
 assert len(league()['notices'])==1
 act('import',rows=[dict(name='Eli Park',date='2026-05-01',gross='41')],commit=True)
 blocked(lambda:act('finalize',week=1))
+golfer=next(g for g in office.office(req,Response())['golfers'] if g['name']=='Noah Walsh')
+def update_tee(tees):
+    act('golfer',id=golfer['id'],name=golfer['name'],estimate=golfer['estimate'],tees=tees)
+update_tee('forward')
 for w in (1,2,3):
     for m in league()['weeks'][w-1]['matches']:
         a=m['a']
@@ -50,6 +54,9 @@ for w in (1,2,3):
                 body.subs=(sub,'')
             s.edit(w,a,i,body,req)
     act('finalize',week=w)
+    if w==1:
+        update_tee('eligible')
+        assert 'Noah Walsh' in league()['weeks'][0]['forward'] and 'Noah Walsh' not in league()['weeks'][1]['forward']
     blocked(lambda:s.edit(w,a,i,body,req))
     assert sum(r['points'] for r in league()['standings'])==480*w
     print('Finalized',w)
