@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS golfers (
  estimate numeric, email text NOT NULL DEFAULT '', retired boolean DEFAULT false,
  notes text DEFAULT '', created timestamptz DEFAULT now()
 );
+ALTER TABLE golfers ADD COLUMN IF NOT EXISTS forward_eligible boolean NOT NULL DEFAULT false;
+ALTER TABLE golfers ADD COLUMN IF NOT EXISTS use_forward boolean NOT NULL DEFAULT false;
+ALTER TABLE coverage ADD COLUMN IF NOT EXISTS player text;
+CREATE TABLE IF NOT EXISTS match_order (
+ season text REFERENCES seasons, week int, matchup int, ordering jsonb NOT NULL, PRIMARY KEY(season,week,matchup)
+);
 CREATE UNIQUE INDEX IF NOT EXISTS golfer_name ON golfers(lower(name));
 CREATE TABLE IF NOT EXISTS finals (
  season text REFERENCES seasons, week int, result jsonb NOT NULL, recorded timestamptz DEFAULT now(),
@@ -46,6 +52,9 @@ def install(c):
     for q in SCHEMA.split(';'):
         c.execute(text(q))
     c.execute(text('SELECT pg_advisory_xact_lock(2027,0)'))
+    c.execute(text("""INSERT INTO match_order
+        SELECT DISTINCT o.season,o.week,e.matchup,o.ordering FROM pairing_order o
+        JOIN league_edits e USING (season,week) ON CONFLICT DO NOTHING"""))
     if not c.scalar(text('SELECT count(*) FROM seasons')):
         with open('schedule.json',encoding='utf8') as f:
             d=json.load(f)
@@ -118,7 +127,7 @@ def validate(d,known,final):
         check(date.fromisoformat(day).year==d['year'],'Check holiday dates.')
 
 def records(c):
-    return [dict(r) for r in c.execute(text('SELECT id,name,estimate,email,retired,notes FROM golfers ORDER BY name')).mappings()]
+    return [dict(r) for r in c.execute(text('SELECT id,name,estimate,email,retired,notes,forward_eligible,use_forward FROM golfers ORDER BY name')).mappings()]
 
 def past(c,until=None):
     rows=[]
@@ -148,7 +157,8 @@ def load(c):
     prior=past(c)
     rosters=roster_at(d,{})
     teams={p['name']:t for t,players in rosters.items() for p in players}
-    orders=dict(c.execute(text("SELECT week,ordering FROM pairing_order WHERE season=:s"),dict(s=row.key)).all())
+    orders={(r.week,r.matchup):r.ordering for r in c.execute(text('SELECT * FROM match_order WHERE season=:s'),dict(s=row.key))}
+    forward=set(c.execute(text('SELECT name FROM golfers WHERE forward_eligible AND use_forward')).scalars())
     calendar=[]
     for i,w in enumerate(d['weeks']):
         day=date.fromisoformat(w['date'])
@@ -159,12 +169,15 @@ def load(c):
         h={n:handicap(v,d['rules']) for n,v in history.items() if len(v)>=3 and n in teams}
         if i+1 in finals: h=finals[i+1]['handicaps']
         w.update(iso=w['date'],day=day.strftime('%A'),date=day.strftime('%b ')+str(day.day),
-                 handicaps=h,final=i+1 in finals)
+                 handicaps=h,final=i+1 in finals,
+                 forward=finals[i+1].get('forward',[]) if i+1 in finals else sorted(forward.intersection(teams)))
         players=roster_at(d,h)
-        order=orders.get(i+1,h)
-        for roster in players.values():
-            for p in roster:
-                p['pairOrder']=order.get(p['name'],next(x['full'] for x in rosters[teams[p['name']]] if x['name']==p['name']))
+        for match in w['matches']:
+            order=orders.get((i+1,match['a']),h)
+            for t in (match['a'],match['b']):
+                for p,original in zip(players[t],rosters[t]):
+                    p['pairOrder']=order.get(p['name'],original['full'])
+                    p['forward']=p['name'] in w['forward']
         pool=[dict(next(p for p in players[t] if p['name']==name),team=t,off=True) for t,name in enumerate(w['off'],1)]
         calendar.append(dict(pool=pool,rosters=players,matches={str(m['a']):m for m in w['matches']}))
     d.update(key=row.key,revision=row.revision,standings=standings(d,list(finals.values())),championship=row.championship)

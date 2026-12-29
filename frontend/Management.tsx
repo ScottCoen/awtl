@@ -56,20 +56,13 @@ export function Management({me,initial}:{initial?:string,me?:Me|null}){
  <>
  {admin&&<label>Team<select value={t||1} onChange={e=>{choose(+e.target.value);notify('')}}>{names.map((_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>}
  <h2>Team {t}</h2>
+ <a href={'/lineups?team='+t} className="primary">Manage weekly lineups</a>
  {roster.map(g=><div key={g} className="row">{g}<small>{officers.find(u=>u.golfer===g)?.role||'Unlinked'}</small></div>)}
  {me.role==='Captain'&&<form key={JSON.stringify(officers)} onSubmit={e=>{e.preventDefault();apply('vice',{uid:Number(new FormData(e.currentTarget).get('uid'))||null},'POST')}}>
  <label>Vice Captain<select name="uid" defaultValue={officers.find(u=>u.role==='Vice Captain')?.id||''}><option value="">None</option>
  {officers.filter(u=>['Member','Vice Captain'].includes(u.role)).map(u=><option key={u.id} value={u.id}>{u.golfer}</option>)}</select></label>
  <small>Only active members linked to this team can be selected.</small>
  <button className="primary" disabled={busy}>Save vice captain</button></form>}
- <h3>Weekly rotation</h3>
- {weeks.map((week,i)=>{
- const match=week.matches.find(m=>m.a===t||m.b===t)
- const off=data.pool[i].find(p=>p.team===t)?.name
- return <form key={i+'-'+t+'-'+off} onSubmit={e=>{e.preventDefault();apply('rotation/'+(i+1)+'/'+t,{golfer:new FormData(e.currentTarget).get('off')})}}>
- <a href={'/matchup?week='+(i+1)+'&match='+match?.a}>Week {i+1} · {week.date} · {match?.course} →</a>
- <label>Off this week<select name="off" defaultValue={off}>{roster.map(g=><option key={g}>{g}</option>)}</select></label>
- <button className="primary" disabled={busy}>Save week {i+1}</button></form>
- })}</>}
+ <a href={'/lineups?team='+t} className="row">Weekly lineups, rotation &amp; sub requests →</a></>}
  </div>
 }

@@ -137,7 +137,7 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  stage(i,{...pairs[i],subs})
  }}>
  <option value="">{p.name} · Original</option>
- {game.pool.filter(sub=>sub.name===pairs[i].subs[j]||sub.name===game.pairs[i].subs[j]||game.available.some(a=>a.name===sub.name)&&!pairs.some(p=>p.subs.includes(sub.name))).map(sub=><option value={sub.name} key={sub.name}>{sub.name} · HCP {sub.hcp} · Team {sub.team}</option>)}
+ {game.pool.filter(sub=>sub.name===pairs[i].subs[j]||sub.name===game.pairs[i].subs[j]||game.available.some(a=>a.name===sub.name)&&!pairs.some(p=>p.subs.includes(sub.name))).map(sub=><option value={sub.name} key={sub.name}>{sub.name} · HCP {sub.hcp} · Team {sub.team}{sub.forward?' · Forward tees':''}</option>)}
  </select></label>)}</>}
  </details>}
  {pairs[i].subs.map((name,j)=>name&&<small key={j}>{name} replaces {j?original[i].right.name:original[i].left.name}</small>)}
@@ -150,16 +150,17 @@ function Editor({m,w,date,back,game,offline,refresh}:{m:Match,w:number,date:stri
  {players.map((p,j)=><optgroup label={p.name} key={j}><option value={'absent'+j}>{p.name} · No show</option><option value={'late'+j}>{p.name} · Late arrival</option></optgroup>)}</select></label>}
  {d.exception?.startsWith('late')&&<p>Enter the opponent’s gross and agreed hole points including forfeits.</p>}
  <div hidden={!!d.exception&&d.exception!=='normal'}><div className="methods">{['Quick entry','Hole by hole'].map((v,j)=><button key={v} aria-pressed={d.detail===!!j} onClick={()=>change({detail:!!j})}>{v}</button>)}</div></div>
- <div className="twins">{players.map((p,j)=><div key={p.name}><b>{p.name}</b><small>Team {j?m.b:m.a} · HCP {p.hcp}</small></div>)}</div>
+ <div className="twins">{players.map((p,j)=><div key={p.name}><b>{p.name}</b><small>Team {j?m.b:m.a} · Flight {p.flight} · HCP {p.hcp}</small><small className={p.forward?'teeForward':''}>{p.forward?'Forward tees':'White tees'}</small></div>)}</div>
  <p>{allocation(ranks,offset,pair.left,pair.right)}</p>
- {d.detail?<><small>Pick up counts as 10. A holed 10 beats a pickup. + marks strokes received.</small>
+ {d.detail?<><small>Enter actual strokes. We subtract any strokes shown below a score when deciding who wins the hole. A pickup counts as 10 and loses to a holed 10.</small>
  <div className="holeLine"><b>Hole</b><b>{pair.left.name.split(' ')[0]}</b><b>{pair.right.name.split(' ')[0]}</b><b>Pts</b></div>
  {r.holes.map((h,k)=><div key={k} className="holeLine">
  <div><b>{offset+k+1}</b><small>Par {course.par[offset+k]}</small></div>
- {players.map((p,j)=><label key={j}>{h.relief[j]>0&&<em>+{h.relief[j]}</em>}
- <select aria-label={p.name+' hole '+(offset+k+1)} value={d.holes[k][j]} onChange={e=>{
+ {players.map((p,j)=><label key={j}>
+ <select aria-label={p.name+' hole '+(offset+k+1)+(h.relief[j]?', receives '+h.relief[j]+' handicap strokes':'')} value={d.holes[k][j]} onChange={e=>{
  const holes=d.holes.map(row=>[...row]);holes[k][j]=e.target.value;change({holes})
- }}><option value="">–</option>{Array.from({length:10},(_,s)=><option key={s}>{s+1}</option>)}<option value="P">Pick up</option></select></label>)}
+ }}><option value="">–</option>{Array.from({length:10},(_,s)=><option key={s}>{s+1}</option>)}<option value="P">Pick up</option></select>
+ {h.relief[j]>0&&<span className="strokeNote">Gets {h.relief[j]} {h.relief[j]===1?'stroke':'strokes'}{d.holes[k][j]&&d.holes[k][j]!=='P'&&<b>Net {Number(d.holes[k][j])-h.relief[j]}</b>}</span>}</label>)}
  <b>{h.points===null?'–':h.points+'–'+(2-h.points)}</b></div>)}</>:null}
  <div className="twins">{players.map((p,j)=><div key={j}>
  {(['gross','points'] as const).map(field=>{

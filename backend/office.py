@@ -196,7 +196,7 @@ def finalize(c,user,w):
     check(1<=w<=len(runtime.schedule),'Invalid week.')
     check(w==len(runtime.finals)+1,'Finalize weeks in order.')
     week=runtime.data['weeks'][w-1]
-    result=dict(date=week['iso'],week=w,handicaps=week['handicaps'],games=[])
+    result=dict(date=week['iso'],week=w,forward=week['forward'],handicaps=week['handicaps'],games=[])
     check(not c.scalar(text("SELECT 1 FROM coverage WHERE season=:s AND week=:w AND status='Open'"),dict(s=runtime.key,w=w)),'Resolve open substitute requests first.')
     if not week.get('cancelled'):
         states=app.latest(c,w)
@@ -211,6 +211,7 @@ def finalize(c,user,w):
                     draft=state.get('draft')
                     result_pair=score(draft,players,runtime.data['cards'][m['course']],m['nine'])
                     for j,p in enumerate(result_pair):
+                        p['forward']=players[j]['forward']
                         p['sub']=bool(state.get('subs',['',''])[j])
                         if draft['detail'] and p['exception']=='normal':
                             p['holes']=[h[j] for h in draft['holes']]
@@ -264,11 +265,9 @@ def manage(action:str,body:dict,request:Request):
     app.write_check(request)
     with app.transaction(request) as c:
         u=app.require_admin(c,request)
-        # Preserve pair indexes before any history change can reorder later games.
-        for w in c.execute(text("""SELECT week FROM league_edits WHERE season=:s UNION
-                SELECT week FROM coverage WHERE season=:s"""),dict(s=ctx().key)).scalars():
-            c.execute(text("INSERT INTO pairing_order VALUES (:s,:w,:o) ON CONFLICT DO NOTHING"),
-                      dict(s=ctx().key,w=w,o=Jsonb(ctx().data['weeks'][w-1]['handicaps'])))
+        recalculate=action in ('reopen','finalize','import','season')
+        if recalculate:
+            app.capture_pairs(c)
         out=dict(message='Saved.')
         try:
             if action=='season':
@@ -292,6 +291,11 @@ def manage(action:str,body:dict,request:Request):
                 else:
                     check(not c.scalar(text('SELECT 1 FROM golfers WHERE lower(name)=lower(:n)'),args),'A golfer with this name already exists.')
                     c.execute(text('INSERT INTO golfers(name,email,estimate,retired,notes) VALUES(:n,:e,:h,:r,:notes)'),args)
+                if 'tees' in body:
+                    check(body['tees'] in ('white','eligible','forward'),'Select a valid tee setting.')
+                    c.execute(text("UPDATE golfers SET forward_eligible=:eligible,use_forward=:forward WHERE name=:n"),
+                              dict(eligible=body['tees']!='white',forward=body['tees']=='forward',n=name))
+                    app.log(c,u,'Tee setting',name,dict(tees=body['tees']))
             elif action=='finalize':
                 finalize(c,u,int(body['week']))
             elif action=='reopen':
@@ -353,5 +357,7 @@ def manage(action:str,body:dict,request:Request):
             else:fail('Unknown action.')
         except (KeyError,ValueError,TypeError,IndexError,AttributeError) as e:
             fail('Check the form values. '+str(e)[:120])
+        if recalculate:
+            app.realign_requests(c)
         app.log(c,u,action,body.get('key') or ctx().key,dict(message=out['message'],week=body.get('week'),name=body.get('name')))
         return out

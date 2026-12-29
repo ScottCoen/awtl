@@ -94,7 +94,7 @@ function Board({w,data,request}:Props & {request:boolean}){
  const match=matches.find(m=>m.a===s.matchup)!
  const pair=data.games[match.a].groups[s.pair]
  const golfer=s.side?pair.right:pair.left
- return {golfer,match,team:s.side?match.b:match.a,time:pair.time}
+ return {golfer:s.player?{...golfer,name:s.player}:golfer,match,team:s.side?match.b:match.a,time:pair.time}
  }
  async function post(path:string,body:unknown){
  wait(true);set('')
@@ -106,22 +106,24 @@ function Board({w,data,request}:Props & {request:boolean}){
  if(started(current.draft)||current.subs[side]||data.board.some(r=>r.status==='Open'&&r.matchup===m.a&&r.pair===i&&r.side===side))return []
  return [{i,p:side?p.right:p.left,time:p.time}]
  })
+ if(request&&(weeks[w].final||weeks[w].cancelled))return <p>This week is closed.</p>
+ if(request&&params.has('player')&&!slots.some(s=>s.p.name===params.get('player')))return <p>This golfer is no longer available for a request. <a href={'/lineups?team='+team}>Review lineups →</a></p>
  if(request)return <form className="account" onSubmit={e=>{
  e.preventDefault()
  const v=new FormData(e.currentTarget)
  post('/open',{player:slots.find(s=>s.i===Number(v.get('pair')))?.p.name,matchup:m.a,pair:Number(v.get('pair')),side,note:v.get('note')})
  }}>
- <p>Request coverage before scoring starts.</p>
+ <h3>Week {w+1} · {weeks[w].date}</h3><p>Request coverage before scoring starts.</p>
  <label>Team<select disabled={data.role!=='Admin'} value={team} onChange={e=>choose(+e.target.value)}>{Array.from({length:names.length},(_,i)=><option key={i} value={i+1}>Team {i+1}</option>)}</select></label>
  <p>{m.course} · {m.nine} nine · vs Team {side?m.a:m.b}</p>
- {slots.length?<><label>Golfer needing coverage<select name="pair" key={team}>{slots.map(s=><option key={s.i} value={s.i}>{s.p.name} · {s.time}</option>)}</select></label>
+ {slots.length?<><label>Golfer needing coverage<select name="pair" key={team} defaultValue={slots.find(s=>s.p.name===params.get("player"))?.i??slots[0].i}>{slots.map(s=><option key={s.i} value={s.i}>{s.p.name} · {s.time}</option>)}</select></label>
  <label>Note (optional)<textarea name="note" maxLength={240}/></label>
  <p>This posts to the league board. Eligible golfers who opted in are added to the league email queue.</p>
  <button className="primary" disabled={busy}>Post request</button></>:<p>No unfilled, unstarted slots available.</p>}
  {message&&<p role="alert">{message}</p>}<a href={back}>Back to requests</a></form>
  const open=data.board.filter(s=>s.status==='Open')
  return <div className="coverage">
- <a className="primary" href={'/substitutes/request?week='+(w+1)}>Request a substitute</a>
+ {!weeks[w].final&&!weeks[w].cancelled&&<a className="primary" href={'/substitutes/request?week='+(w+1)}>Request a substitute</a>}
  <p>Claim as <a href={'/account'}>{data.golfer||'Awaiting golfer link'} ↗</a></p>
  {message&&<p role="alert">{message}</p>}
  <h3>Open requests · {open.length}</h3>

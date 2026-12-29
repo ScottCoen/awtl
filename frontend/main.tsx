@@ -1,3 +1,4 @@
+import {Lineups} from './Lineups'
 import {Office} from './Office'
 import {Reports,Standings} from './Reports'
 import {Dashboard} from './Dashboard'
@@ -56,8 +57,9 @@ function App(){
  <div className="welcome"><h1>{page==='Opening night details'?'Announcements':page}</h1></div>
  <section>
  {page==='Schedule'&&<Schedule states={states} myTeam={me?.team}/>}
+ {page==='Team lineups'&&<Lineups me={me}/>}
  {page==='Manage'&&<Office me={me}/>}
- {page==='More'&&<>{me&&me.role!=='Member'&&item('Manage',Users)}{item(me?'My account':'Sign in',Users)}{!me&&item('Register',Users)}{item('Stats',ChartColumn)}{item('History',ChartColumn)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}{item('Request a substitute',Users)}</>}
+ {page==='More'&&<>{me&&me.role!=='Member'&&item('Manage',Users)}{item(me?'My account':'Sign in',Users)}{!me&&item('Register',Users)}{item('Stats',ChartColumn)}{item('History',ChartColumn)}{item('Results',ChartColumn)}{item('Schedule',CalendarDays)}{item('Standings',Trophy)}{item('Teams',Users)}{item('Team lineups',Users)}{item('Handicap simulator',Trophy)}{item('Substitutes needed',Users)}{item('Request a substitute',Users)}</>}
  {page==='Handicap simulator'&&<Reports simulator/>}
  {page==='Standings'&&<Standings team={me?.team}/>}
  {page==='History'&&<Reports/>}

@@ -166,7 +166,10 @@ def game(w:int,m:int,request:Request,response:Response):
         else:
             for p in pairs:
                 p['draft']=None
-        return dict(username=user.username if user else None,pairs=pairs,history=history,
+        openings=[dict(pair=r.pair,side=r.side) for r in c.execute(text(
+            "SELECT pair,side FROM coverage WHERE season=:s AND week=:w AND matchup=:m AND status='Open'"),
+            dict(s=ctx().key,w=w,m=m))]
+        return dict(username=user.username if user else None,pairs=pairs,history=history,openings=openings,
                     pool=pool,leaders=lead_map(c),groups=groups(w,m,pool),rights=rights(user,w,m,states,pool),available=options(w,m,states,pool) if user else [])
 
 class Draft(BaseModel):
@@ -258,7 +261,10 @@ def me(request:Request,response:Response):
     response.headers['Cache-Control']='no-store'
     with transaction(request) as c:
         u=actor(c,request)
-        return dict(username=u.username,golfer=u.golfer,role=u.role,mail=u.mail_opt,team=ctx().teams.get(u.golfer)) if u else None
+        if not u:return None
+        tee=c.execute(text("SELECT forward_eligible,use_forward FROM golfers WHERE name=:n"),dict(n=u.golfer)).first()
+        return dict(username=u.username,golfer=u.golfer,role=u.role,mail=u.mail_opt,team=ctx().teams.get(u.golfer),
+                    eligible=bool(tee and tee.forward_eligible),forward=bool(tee and tee.use_forward))
 
 class Security(BaseModel):
     current:str=Field(max_length=128)
@@ -290,7 +296,7 @@ def weekly(w:int,request:Request,response:Response):
         if not 1<=w<=len(ctx().schedule): raise HTTPException(404)
         user=signed(c,request)
         states=latest(c,w)
-        board=c.execute(text("""SELECT r.id,r.matchup,r.pair,r.side,r.note,r.status,r.substitute,
+        board=c.execute(text("""SELECT r.id,r.matchup,r.pair,r.side,r.note,r.status,r.substitute,r.player,
             u.username AS author FROM coverage r JOIN scorers u ON u.id=r.owner_id
             WHERE season=:s AND week=:w ORDER BY r.id DESC"""),dict(s=ctx().key,w=w)).mappings().all()
         pool=weekly_pool(c,w)
@@ -325,8 +331,8 @@ def post_opening(w:int,body:Opening,request:Request):
         current=latest(c,w).get((m,body.pair),{})
         if current.get('subs',['',''])[body.side] or started(current.get('draft')):
             raise HTTPException(409,'This slot is filled or scoring has started.')
-        posted=c.scalar(text("""INSERT INTO coverage(season,week,matchup,pair,side,note,owner_id)
-              VALUES(:s,:w,:matchup,:pair,:side,:note,:u) ON CONFLICT DO NOTHING RETURNING id"""),
+        posted=c.scalar(text("""INSERT INTO coverage(season,week,matchup,pair,side,note,owner_id,player)
+              VALUES(:s,:w,:matchup,:pair,:side,:note,:u,:player) ON CONFLICT DO NOTHING RETURNING id"""),
               dict(s=ctx().key,w=w,u=user.id,**body.model_dump()))
         if not posted:
             raise HTTPException(409,'There is already an open request for this player.')
@@ -510,10 +516,11 @@ class Rotation(BaseModel):
 def rotate(w:int,team:int,body:Rotation,request:Request):
     write_check(request)
     with transaction(request) as c:
+        rotate_one(c,w,team,body,signed(c,request))
+
+def rotate_one(c,w,team,body,u):
         if not 1<=w<=len(ctx().schedule) or ctx().teams.get(body.golfer)!=team: raise HTTPException(400,'Invalid week or golfer.')
         seasons.editable(w)
-        management_lock(c)
-        u=signed(c,request)
         if not manages(u,team):
             raise HTTPException(403,'Not your team.')
         c.execute(text('SELECT pg_advisory_xact_lock(2027,:w)'),dict(w=w))
@@ -573,4 +580,111 @@ def league(request:Request,response:Response):
         for i,w in enumerate(d['weeks'],1):
             w['off']=[p['name'] for p in weekly_pool(c,i)]
         return d
+
+
+def capture_pairs(c):
+    """A saved card or substitution keeps its pair slots. Pending requests follow names."""
+    for w,m in c.execute(text('SELECT DISTINCT week,matchup FROM league_edits WHERE season=:s'),dict(s=ctx().key)):
+        c.execute(text("INSERT INTO match_order VALUES (:s,:w,:m,:o) ON CONFLICT DO NOTHING"),
+                  dict(s=ctx().key,w=w,m=m,o=Jsonb(ctx().data['weeks'][w-1]['handicaps'])))
+    for r in c.execute(text("SELECT * FROM coverage WHERE season=:s AND status='Open' AND player IS NULL"),dict(s=ctx().key)):
+        name=groups(r.week,r.matchup,weekly_pool(c,r.week))[r.pair][('left','right')[r.side]]['name']
+        c.execute(text('UPDATE coverage SET player=:n WHERE id=:i'),dict(n=name,i=r.id))
+
+
+def realign_requests(c):
+    pending=c.execute(text("SELECT * FROM coverage WHERE season=:s AND status='Open'"),dict(s=ctx().key)).all()
+    if not pending:return
+    token=seasons.context.set(seasons.load(c))
+    try:
+        # Move off the unique index slots temporarily to allow two golfers to swap.
+        c.execute(text("UPDATE coverage SET pair=pair+4 WHERE season=:s AND status='Open'"),dict(s=ctx().key))
+        for r in pending:
+            lineup=groups(r.week,r.matchup,weekly_pool(c,r.week))
+            slot=next((i for i,g in enumerate(lineup) if g[('left','right')[r.side]]['name']==r.player),None)
+            if slot is None:raise HTTPException(409,'Resolve the open sub request for '+r.player+' first.')
+            c.execute(text("UPDATE coverage SET pair=:p WHERE id=:i"),dict(p=slot,i=r.id))
+    finally:
+        seasons.context.reset(token)
+
+
+class TeeChoice(BaseModel):
+    golfer:str
+    forward:StrictBool
+
+@router.put('/tees')
+def choose_tees(body:TeeChoice,request:Request):
+    write_check(request)
+    with transaction(request) as c:
+        u=signed(c,request)
+        team=ctx().teams.get(body.golfer)
+        if not team or (body.golfer!=u.golfer and not manages(u,team)):
+            raise HTTPException(403,'You cannot change this golfer’s tees.')
+        if not c.scalar(text("""UPDATE golfers SET use_forward=:v
+                WHERE name=:n AND forward_eligible RETURNING id"""),dict(v=body.forward,n=body.golfer)):
+            raise HTTPException(409,'An admin must confirm forward tee eligibility first.')
+        log(c,u,'Tee choice',body.golfer,dict(forward=body.forward))
+        return dict(saved=True)
+
+
+@router.get('/lineups/{team}')
+def lineups(team:int,request:Request,response:Response):
+    response.headers['Cache-Control']='no-store'
+    with transaction(request) as c:
+        u=signed(c,request)
+        if team not in ctx().rosters:raise HTTPException(404,'Team not found.')
+        manage=manages(u,team)
+        golfers=[p['name'] for p in ctx().rosters[team]]
+        eligible=[dict(name=r.name,forward=r.use_forward) for r in c.execute(text(
+            'SELECT name,use_forward FROM golfers WHERE name=ANY(:names) AND forward_eligible ORDER BY name'),
+            dict(names=golfers))] if manage else []
+        requests=c.execute(text("SELECT id,week,matchup,pair,side FROM coverage WHERE season=:s AND status='Open'"),
+                           dict(s=ctx().key)).all()
+        plans=[]
+        for w,week in enumerate(ctx().data['weeks'],1):
+            m=next(x for x in week['matches'] if team in (x['a'],x['b']))
+            a=m['a']
+            pool=weekly_pool(c,w)
+            off={p['team']:p['name'] for p in pool}
+            states=latest(c,w)
+            active=[r for r in requests if r.week==w and r.matchup==a]
+            reason=''
+            if week.get('cancelled'):reason='Canceled'
+            elif week['final']:reason='Final'
+            elif any(k[0]==a for k in states):reason='Saved match activity'
+            elif any(off[team] in s['subs'] for s in states.values()):reason='Off golfer is subbing'
+            elif active:reason='Open sub request'
+            pairs=[]
+            for i in range(4):
+                state=states.get((a,i),{})
+                subs=state.get('subs',['',''])
+                pairs.append(dict(started=bool(started(state.get('draft'))),
+                    subs=[next((p for p in pool if p['name']==n),None) for n in subs],
+                    requests=[next((r.id for r in active if r.pair==i and r.side==j),None) for j in (0,1)]))
+            plans.append(dict(match=m,off=off[team],opponentOff=off[m['b'] if team==a else a],
+                reason=reason,pairs=pairs,rosters=[ctx().schedule[w-1]['rosters'][t] for t in (a,m['b'])]))
+        return dict(manage=manage,eligible=eligible,plans=plans)
+
+
+class RotationChange(Rotation):
+    week:int
+    previous:str
+
+@router.put('/lineups/{team}')
+def save_lineups(team:int,changes:list[RotationChange],request:Request):
+    write_check(request)
+    with transaction(request) as c:
+        u=signed(c,request)
+        if team not in ctx().rosters or not manages(u,team):raise HTTPException(403,'Not your team.')
+        if not changes or len(changes)!=len({r.week for r in changes}):
+            raise HTTPException(422,'Select distinct weeks.')
+        for r in changes:
+            if not 1<=r.week<=len(ctx().schedule):raise HTTPException(422,'Invalid week.')
+            old=next(p['name'] for p in weekly_pool(c,r.week) if p['team']==team)
+            if old!=r.previous:raise HTTPException(409,f'Week {r.week} changed. Reload to review the new lineup.')
+            try:
+                rotate_one(c,r.week,team,r,u)
+            except HTTPException as e:
+                raise HTTPException(e.status_code,f'Week {r.week}: {e.detail}') from e
+        return dict(saved=len(changes))
 

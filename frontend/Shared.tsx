@@ -5,7 +5,7 @@ import type {Draft} from './Scores'
 export type Entry={version:number,subs:string[],draft:Draft|null}
 type Sub=Player & {team:number}
 type Event={id:number,pair:number,recorded:string,username:string,before_state:Entry|null,after_state:Entry}
-export type Game={groups:ReturnType<typeof lineup>,leaders:Record<string,string>,rights:{score:boolean[],manage:boolean[]},username:string|null,pairs:Entry[],pool:Sub[],available:Sub[],history:Event[]}
+export type Game={openings:{pair:number,side:number}[],groups:ReturnType<typeof lineup>,leaders:Record<string,string>,rights:{score:boolean[],manage:boolean[]},username:string|null,pairs:Entry[],pool:Sub[],available:Sub[],history:Event[]}
 export async function send(url:string,body:unknown,method='POST'){
  const response=await fetch(url,{method,headers:{'Content-Type':'application/json','X-League':'1','X-Season':(window as any).league.key,'X-Revision':String((window as any).league.revision)},body:JSON.stringify(body)})
  const data=await response.json()

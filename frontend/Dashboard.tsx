@@ -21,7 +21,7 @@ export function Dashboard({me,w}:{me?:Me|null,w:number}){
  const {team,golfer,role}=me
  const welcome=<><div className="welcome"><h1>Hello, {golfer?.split(' ')[0]||me.username}</h1>
  <select className="dashboardWeek" aria-label="Week" value={w} onChange={e=>location.assign('/?week='+(+e.target.value+1))}>{weeks.map((_,i)=><option key={i} value={i}>Week {i+1}</option>)}</select></div>
- <div className="memberLinks"><b>{role}{team?' · Team '+team:''}</b>{role!=='Member'&&<a href="/admin">{role==='Admin'?'Administration':'Manage team'}</a>}<a href="/account">My account</a></div></>
+ <div className="memberLinks"><b>{role}{team?' · Team '+team:''}</b>{role!=='Member'&&<a href="/admin">{role==='Admin'?'Administration':'Manage team'}</a>}{(team||role==='Admin')&&<a href={'/lineups?team='+(team||1)}>Team lineups</a>}<a href="/account">My account</a></div></>
  if(!team||!golfer)return <>{welcome}<section><h2>Golfer link pending</h2><p>{role==='Admin'?'Open Administration and link your username to a golfer.':'Your account is ready. A league administrator can link '+me.username+' to your roster spot.'}</p><a className="row" href="/schedule">League schedule →</a><a className="row" href="/results">Weekly results →</a></section></>
  if(!data)return <>{welcome}<p>{failure?'Reconnecting…':'Loading matchup…'}</p></>
  const {matches,date}=weeks[w]
@@ -44,7 +44,7 @@ export function Dashboard({me,w}:{me?:Me|null,w:number}){
  <div className="course matchBanner"><h2>{weeks[w].cancelled?'Canceled':weeks[w].final?'Completed match':m!==own?'Substitute round':pair?'My next match':covered?'Covered by a sub':'My week off'}</h2>
  <span><MapPin/>{m.course}</span><span><CalendarDays/>{weeks[w].day}, {date}</span><span><Clock3/>{m.nine} nine · {pair?.time||'Team starts '+m.first}</span></div>
  <div className="details"><h2><a href={'/matchup'+key}>Team {m.a} vs Team {m.b} ›</a></h2>
- {rival&&<><div>{rival.name} · HCP {rival.hcp} | You · HCP {player.hcp}</div><strong>{diff?(diff>0?'You give ':'You receive ')+Math.abs(diff)+(Math.abs(diff)===1?' stroke':' strokes'):'Even match'}</strong></>}
+ {rival&&<><div>{rival.name} · Flight {rival.flight} · HCP {rival.hcp}{rival.forward?' · Forward tees':''}<br/>You · Flight {player.flight} · HCP {player.hcp}{player.forward?' · Forward tees':''}</div><strong>{diff?(diff>0?'You give ':'You receive ')+Math.abs(diff)+(Math.abs(diff)===1?' stroke':' strokes'):'Even match'}</strong></>}
  <a className="primary" href={weeks[w].final?'/results'+query:assigned?'/scores'+key:'/substitutes'+query}>{weeks[w].final?'View results':assigned?'Enter scores':'Substitute board'}</a>
  {assigned&&pair&&m===own&&<a className="crumb" href={pending?'/substitutes'+query:'/substitutes/request'+query+'&team='+team}>{pending?'Sub requested · View board':'Request a substitute'}</a>}</div></section>
  <aside><div className="stats"><a href="/handicap">My handicap<b>{player.full.toFixed(2)}</b></a>

@@ -1,6 +1,6 @@
 {
   "Sign in":"/login","Register":"/register","Reset password":"/recover","My account":"/account","Results":"/results",
-  "Matchup": "/matchup", "Manage":"/admin","Stats":"/stats","Last eight":"/stats/recent","Golfers":"/stats/golfers","Leaderboards":"/stats/leaders","Courses":"/stats/courses","Compare":"/stats/compare","Round":"/stats/round",
+  "Matchup": "/matchup", "Team lineups":"/lineups", "Manage":"/admin","Stats":"/stats","Last eight":"/stats/recent","Golfers":"/stats/golfers","Leaderboards":"/stats/leaders","Courses":"/stats/courses","Compare":"/stats/compare","Round":"/stats/round",
   "History":"/history","Home": "/",
   "Schedule": "/schedule",
   "Standings": "/standings",

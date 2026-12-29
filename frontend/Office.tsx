@@ -125,10 +125,13 @@ function Workspace({data,me}){
  <p>Permanent golfer directory · {players.length} active</p>
  <input type="search" placeholder="Find golfer" aria-label="Find golfer" onChange={e=>search(e.target.value)}/>
  {[{name:'',estimate:'',email:''},...data.golfers.filter(p=>p.name.toLowerCase().includes(q.toLowerCase()))].map(p=><details key={p.id||0}>
- <summary>{p.name||'+ Add golfer'} {p.retired?' · Retired':p.id?' · HCP '+p.estimate:''}</summary>
+ <summary>{(p.name||'+ Add golfer')+(p.use_forward?' · Forward tees':'')} {p.retired?' · Retired':p.id?' · HCP '+p.estimate:''}</summary>
  <form onSubmit={e=>{e.preventDefault();const v=values(e.currentTarget);perform('golfer',{...v,id:p.id,retired:!!v.retired})}}>
  <label>Unique roster name<input required readOnly={!!p.id} name="name" defaultValue={p.name}/></label>
  <label>Estimated handicap for placement<input name="estimate" type="number" step="any" required defaultValue={p.estimate}/></label>
+ <label>Tees<select name="tees" defaultValue={p.use_forward?'forward':p.forward_eligible?'eligible':'white'}>
+ <option value="white">White tees</option><option value="eligible">Over 60 · Eligible, playing white</option><option value="forward">Over 60 · Playing forward</option></select></label>
+ <small>Confirm the golfer is over 60 before enabling forward tees. This applies to unfinalized rounds.</small>
  <label>Email for opted-in notices<input type="email" name="email" defaultValue={p.email}/></label>
  <label>Private notes<textarea name="notes" defaultValue={p.notes}/></label>
  <label><input type="checkbox" name="retired" defaultChecked={p.retired}/> Retired</label>

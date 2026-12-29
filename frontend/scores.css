@@ -19,7 +19,9 @@
 .scoring article p{background:#edf6ff;padding:10px;border-radius:8px;font-size:16px}
 .holeLine{display:grid;align-items:center;grid-template-columns:54px 1fr 1fr 44px;gap:10px;text-align:center;margin:12px 0;font-size:16px}
 .holeLine label{position:relative;min-width:0}
-.holeLine em{position:absolute;top:-9px;left:0;font:700 13px Arial;background:#14644b;color:white;border-radius:5px;padding:2px 5px}
+.holeLine .strokeNote{display:block;background:#def5e9;color:#07593d;padding:4px 1px;border-radius:5px;font-size:13px;font-weight:650;margin-top:3px}
+.holeLine .strokeNote b{display:block}
+.holeLine:has(.strokeNote){align-items:start}
 .scoring select{width:100%;border:1px solid #647893;border-radius:8px;min-height:48px;text-align:center;margin:0;font-size:16px}
 @media(max-width:550px){
  .page:has(.scoring) section{padding:10px}

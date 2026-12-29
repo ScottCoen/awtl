@@ -1,0 +1,32 @@
+.page:has(.planner){max-width:840px}
+.page section:has(.planner){overflow:visible;padding:clamp(12px,2vw,26px)}
+.planner{font-size:17px;overflow-wrap:anywhere}
+.planTop,.planHeading,.offPicker,.planSave,.offTotals>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.planTop{margin-bottom:18px}
+.planner label{font-weight:600;max-width:100%}
+.planner select{display:block;color:#0a244e;background:white;max-width:100%;min-height:46px;border:1px solid #819bb8;border-radius:9px;padding:8px;font:inherit;margin-top:4px}
+.planner a,.planner button:not(.primary){color:#075898;align-content:center}
+.offTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;margin-top:12px}
+.offTotals>div{background:#edf5fc;border-radius:9px;padding:10px;font-size:15px}
+.planSave:not(:empty){position:sticky;top:4px;z-index:1;background:#eff7ff;box-shadow:0 4px 12px #09265226;padding:8px 12px;border:1px solid #a1bdd9;border-radius:10px}
+.planSave button.primary{width:auto;padding:8px 14px;margin:0;font-size:17px}
+.planWeek{margin:16px 0;border:1px solid #bfd2e6;border-radius:14px;padding:0 16px 10px}
+.planHeading{background:#0a2b59;color:white;border-radius:13px 13px 0 0;margin:0 -16px 8px;padding:14px 16px}
+.planHeading span,.planHeading b,.planHeading a{display:block;font-size:15px;margin-top:4px}
+.planHeading b{color:#ffe395}
+.needSub,.planner a.needSub{background:#fff1cd;color:#743d04;border-radius:6px;padding:5px 8px;font-size:15px}
+.planWeek p{margin:7px 0}
+.offPicker{padding:5px 0}
+.planTime{font-weight:700;color:#325778;font-size:15px}
+.planDuel{border-top:1px solid #cedce9;padding:13px 0 5px}
+.planDuel>a{display:block;width:fit-content}
+.planPair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;margin:9px 0}
+.planPair>span{color:#536880}
+.planPlayer>*{display:block}
+.planPlayer span,.planPlayer small{font-size:15px}
+.planDuel>small{display:block;background:#eef5fc;padding:8px;border-radius:8px;font-size:15px}
+.teeForward,.twins small.teeForward{color:#09644f;font-weight:700}
+.teeSettings summary{cursor:pointer;font-weight:700;padding:12px 0}
+.teeSettings label{display:block;margin-top:12px}
+@media(max-width:540px){.planner{font-size:16px}.planPair{gap:5px}.planPlayer span,.planPlayer small{font-size:14px}.offPicker label,.offPicker select{width:100%}.planSave{font-size:14px}.planSave button.primary{font-size:15px}.planWeek{padding:0 10px 8px}.planHeading{margin:0 -10px 8px;padding:12px}.planPlayer small{display:block}}
+@media print{.duels .sides div{font-size:9pt}.duels .sides>div>div{display:inline;margin-left:4px}}
